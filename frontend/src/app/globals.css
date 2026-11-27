@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #00468E;
+  --color-primary-dark: #003366;
+  --color-primary-light: #0757A6;
+  --color-maroon: #B12A23;
+  --color-maroon-dark: #8a1d18;
+  --color-bg: #F5F8FC;
+  --color-text: #17233B;
+  --color-muted: #64748B;
+  --color-border: #E2E8F0;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body {
+  font-family: var(--font-body), Inter, system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background-color: #ffffff;
+  overflow-x: clip;
+  max-width: 100%;
+  line-height: 1.6;
+  position: relative;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading), 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: -0.02em;
+}
+
+/* Fluid Responsive Typography - calibrated for single-viewport fit */
+h1 {
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  line-height: 1.16;
+}
+
+h2 {
+  font-size: clamp(1.3rem, 2.2vw, 1.85rem);
+  line-height: 1.22;
+}
+
+h3 {
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  line-height: 1.28;
+}
+
+h4 {
+  font-size: clamp(0.95rem, 1.2vw, 1.15rem);
+  line-height: 1.32;
+}
+
+/* Accessible Interactive Touch Targets */
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+
+.btn-touch {
+  min-height: 48px;
+  min-width: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Safe area padding for mobile dynamic navigation bars */
+.safe-bottom {
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+}
+
+/* Animation utilities */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Mega Menu Hover Bridge */
+.mega-menu-container {
+  display: none;
+}
+
+.group:hover .mega-menu-container {
+  display: block;
+}
+
+/* Material Symbols icon hardening against FOIT/FOUT font layout shifts */
+.material-symbols-outlined {
+  display: inline-block;
+  overflow: hidden;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  vertical-align: middle;
+  flex-shrink: 0;
+  user-select: none;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
