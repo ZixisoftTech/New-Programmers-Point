@@ -51,15 +51,20 @@ import {
   adminGetCityById,
   adminCreateCity,
   adminUpdateCity,
+  adminArchiveCity,
   adminDeleteCity,
+  adminGenerateCityPreviewToken,
   adminListCentres,
   adminCreateCentre,
   adminUpdateCentre,
   adminDeleteCentre,
   adminListCourseCities,
   adminCreateCourseCityMapping,
+  adminBulkAssignCourseCities,
   adminUpdateCourseCityMapping,
+  adminArchiveCourseCityMapping,
   adminDeleteCourseCityMapping,
+  adminGenerateCourseCityPreviewToken,
   adminListRedirects,
   adminCreateRedirect,
   adminUpdateRedirect,
@@ -70,6 +75,7 @@ import {
   getPublicCityBySlug,
   getPublicCourseCityDetail,
   getPublicSitemapData,
+  getPublicActiveRedirects,
   checkPublicRedirect,
 } from '../controllers/publicMultiCityController.js';
 import { validateBody } from '../middlewares/validateRequest.js';
@@ -118,6 +124,7 @@ router.get('/cities', getPublicCities);
 router.get('/cities/:citySlug', getPublicCityBySlug);
 router.get('/cities/:citySlug/courses/:courseSlug', getPublicCourseCityDetail);
 router.get('/seo/sitemap-data', getPublicSitemapData);
+router.get('/redirects/active', getPublicActiveRedirects);
 router.get('/redirects/check', checkPublicRedirect);
 
 // ==================== ADMIN COURSE CMS ====================
@@ -176,7 +183,9 @@ router.get('/admin/cities', authenticate, requireAdmin, adminListCities);
 router.post('/admin/cities', authenticate, requireAdmin, adminCreateCity);
 router.get('/admin/cities/:id', authenticate, requireAdmin, adminGetCityById);
 router.put('/admin/cities/:id', authenticate, requireAdmin, adminUpdateCity);
+router.patch('/admin/cities/:id/archive', authenticate, requireAdmin, adminArchiveCity);
 router.delete('/admin/cities/:id', authenticate, requireAdmin, adminDeleteCity);
+router.post('/admin/cities/:id/preview-token', authenticate, requireAdmin, adminGenerateCityPreviewToken);
 
 // Training Centres
 router.get('/admin/centres', authenticate, requireAdmin, adminListCentres);
@@ -186,9 +195,12 @@ router.delete('/admin/centres/:id', authenticate, requireAdmin, adminDeleteCentr
 
 // Course-City Mappings
 router.get('/admin/course-cities', authenticate, requireAdmin, adminListCourseCities);
+router.post('/admin/course-cities/bulk', authenticate, requireAdmin, adminBulkAssignCourseCities);
 router.post('/admin/course-cities', authenticate, requireAdmin, adminCreateCourseCityMapping);
 router.put('/admin/course-cities/:id', authenticate, requireAdmin, adminUpdateCourseCityMapping);
+router.patch('/admin/course-cities/:id/archive', authenticate, requireAdmin, adminArchiveCourseCityMapping);
 router.delete('/admin/course-cities/:id', authenticate, requireAdmin, adminDeleteCourseCityMapping);
+router.post('/admin/course-cities/:id/preview-token', authenticate, requireAdmin, adminGenerateCourseCityPreviewToken);
 
 // SEO Redirects
 router.get('/admin/redirects', authenticate, requireAdmin, adminListRedirects);

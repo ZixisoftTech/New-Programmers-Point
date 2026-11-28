@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { FinalCtaData, CityContextData } from '@/data/fullStackCourseData';
+import { apiUrl } from '@/lib/config';
 
 interface CourseFinalCTAProps {
   ctaData?: FinalCtaData;
@@ -84,7 +85,7 @@ export default function CourseFinalCTA({
         intention: 'demo',
       };
 
-      const res = await fetch('http://localhost:5001/api/v1/enquiries', {
+      const res = await fetch(apiUrl('/enquiries'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

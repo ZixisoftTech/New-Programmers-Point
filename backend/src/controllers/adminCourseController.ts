@@ -1,8 +1,7 @@
 import { Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { Course } from '../models/Course.js';
 import { AuthenticatedRequest } from '../middlewares/auth.js';
-import { ENV } from '../config/env.js';
+import { signPreviewToken } from '../services/seoEligibilityService.js';
 
 export const handleAdminListCourses = async (
   req: AuthenticatedRequest,
@@ -298,11 +297,11 @@ export const handleAdminGeneratePreviewToken = async (
       return;
     }
 
-    const previewToken = jwt.sign(
-      { courseId: course._id.toString(), type: 'course_preview' },
-      ENV.JWT_SECRET,
-      { expiresIn: '2h' }
-    );
+    const previewToken = signPreviewToken({
+      resourceType: 'course',
+      resourceId: course._id.toString(),
+      courseId: course._id.toString(),
+    });
 
     res.json({
       success: true,

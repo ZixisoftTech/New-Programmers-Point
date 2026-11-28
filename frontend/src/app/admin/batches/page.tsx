@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { apiUrl } from '@/lib/config';
 
 interface BatchItem {
   _id: string;
@@ -126,7 +127,7 @@ export default function AdminBatchesPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('http://localhost:5001/api/v1/admin/batches', {
+      const res = await fetch(apiUrl('/admin/batches'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -209,8 +210,8 @@ export default function AdminBatchesPage() {
 
     try {
       const url = editingBatch
-        ? `http://localhost:5001/api/v1/admin/batches/${editingBatch._id}`
-        : 'http://localhost:5001/api/v1/admin/batches';
+        ? apiUrl(`/admin/batches/${editingBatch._id}`)
+        : apiUrl('/admin/batches');
       const method = editingBatch ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -244,7 +245,7 @@ export default function AdminBatchesPage() {
     if (!token) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/batches/${id}`, {
+      const res = await fetch(apiUrl(`/admin/batches/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -267,7 +268,7 @@ export default function AdminBatchesPage() {
 
     const newStatus = batch.status === 'active' ? 'inactive' : 'active';
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/batches/${batch._id}`, {
+      const res = await fetch(apiUrl(`/admin/batches/${batch._id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

@@ -2,16 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { apiUrl } from '@/lib/config';
 
 export default function StitchCampuses() {
   const [cities, setCities] = useState<any[]>([]);
 
   useEffect(() => {
-    fetch('http://localhost:5001/api/v1/cities')
+    fetch(apiUrl('/cities'))
       .then((r) => r.json())
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
-          setCities(res.data);
+          setCities(res.data.filter((c: any) => c.includeInInternalLinks !== false));
         }
       })
       .catch(() => {});

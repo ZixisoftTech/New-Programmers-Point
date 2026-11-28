@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { apiUrl, SITE_URL } from '@/lib/config';
 
 interface CourseLocationsTabProps {
   courseId?: string;
@@ -28,6 +29,10 @@ export default function CourseLocationsTab({
   const [selectedMappingId, setSelectedMappingId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [bulkCityIds, setBulkCityIds] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState<'online' | 'offline' | 'hybrid'>('online');
+  const [bulkStatus, setBulkStatus] = useState<'draft' | 'published'>('draft');
+  const [bulkAssigning, setBulkAssigning] = useState(false);
 
   const fetchLocationData = async () => {
     const token = localStorage.getItem('pp_admin_token');
@@ -36,13 +41,13 @@ export default function CourseLocationsTab({
     try {
       setLoading(true);
       const requests: Promise<any>[] = [
-        fetch('http://localhost:5001/api/v1/admin/cities', {
+        fetch(apiUrl('/admin/cities'), {
           headers: { Authorization: `Bearer ${token}` },
         }).then((r) => r.json()),
       ];
       if (courseId) {
         requests.push(
-          fetch(`http://localhost:5001/api/v1/admin/course-cities?courseId=${courseId}`, {
+          fetch(apiUrl(`/admin/course-cities?courseId=${courseId}`), {
             headers: { Authorization: `Bearer ${token}` },
           }).then((r) => r.json())
         );
@@ -106,7 +111,7 @@ export default function CourseLocationsTab({
           hasActiveCentres ? 'Classroom & live hybrid training' : 'Live interactive online training'
         } with capstone projects and placement support.`,
         h1: `${courseName} in ${city.name}`,
-        canonicalUrl: `https://programmerspoint.in/${city.slug}/${courseSlug}`,
+        canonicalUrl: `${SITE_URL}/${city.slug}/${courseSlug}`,
         indexingState: 'published_noindex',
         keywords: [`${courseName} in ${city.name}`, `${courseName} ${city.name}`],
       },
@@ -115,7 +120,7 @@ export default function CourseLocationsTab({
 
     try {
       setSavingId(city._id);
-      const res = await fetch('http://localhost:5001/api/v1/admin/course-cities', {
+      const res = await fetch(apiUrl('/admin/course-cities'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
@@ -159,7 +164,7 @@ export default function CourseLocationsTab({
         status: mapping.status || 'draft',
       };
 
-      const res = await fetch(`http://localhost:5001/api/v1/admin/course-cities/${mapping._id}`, {
+      const res = await fetch(apiUrl(`/admin/course-cities/${mapping._id}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
@@ -182,18 +187,94 @@ export default function CourseLocationsTab({
     if (!token) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/course-cities/${mappingId}`, {
+      const res = await fetch(apiUrl(`/admin/course-cities/${mappingId}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      if (data.success) {
-        setMessage({ type: 'success', text: `Removed mapping for ${cityName}.` });
-        if (selectedMappingId === mappingId) setSelectedMappingId(null);
-        fetchLocationData();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not delete mapping');
+      }
+      setMessage({ type: 'success', text: `Removed mapping for ${cityName}.` });
+      if (selectedMappingId === mappingId) setSelectedMappingId(null);
+      fetchLocationData();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleArchiveMapping = async (mapping: any) => {
+    const cityName = mapping.cityId?.name || 'this city';
+    if (!confirm(`Archive "${courseName} in ${cityName}" and set a 301 redirect to /courses/${courseSlug}?`)) return;
+    const token = localStorage.getItem('pp_admin_token');
+    if (!token) return;
+
+    try {
+      setSavingId(mapping._id);
+      const res = await fetch(apiUrl(`/admin/course-cities/${mapping._id}/archive`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ redirectTo: `/courses/${courseSlug}` }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not archive mapping');
+      }
+      setMessage({ type: 'success', text: data.message || `Archived ${cityName} offering.` });
+      await fetchLocationData();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handlePreviewMapping = async (mappingId: string) => {
+    const token = localStorage.getItem('pp_admin_token');
+    if (!token) return;
+    try {
+      const res = await fetch(apiUrl(`/admin/course-cities/${mappingId}/preview-token`), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success && data.previewUrl) {
+        window.open(data.previewUrl, '_blank');
+      } else {
+        setMessage({ type: 'error', text: data.message || 'Could not generate preview link' });
       }
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleBulkAssign = async () => {
+    if (!courseId || bulkCityIds.length === 0) return;
+    const token = localStorage.getItem('pp_admin_token');
+    if (!token) return;
+
+    try {
+      setBulkAssigning(true);
+      setMessage(null);
+      const res = await fetch(apiUrl('/admin/course-cities/bulk'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          courseId,
+          cityIds: bulkCityIds,
+          deliveryMode: bulkMode,
+          status: bulkStatus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Bulk assignment failed');
+      setMessage({ type: 'success', text: data.message || 'Bulk city assignment completed.' });
+      setBulkCityIds([]);
+      await fetchLocationData();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setBulkAssigning(false);
     }
   };
 
@@ -265,6 +346,87 @@ export default function CourseLocationsTab({
           <button type="button" onClick={() => setMessage(null)}>×</button>
         </div>
       )}
+
+      {/* Bulk Multi-City Assignment */}
+      {(() => {
+        const unassigned = cities.filter(
+          (city) => !mappings.some((m) => String(m.cityId?._id || m.cityId) === String(city._id))
+        );
+        if (unassigned.length === 0) return null;
+        return (
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                  Bulk City Assignment ({unassigned.length} Unassigned)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Assign this single master course across multiple cities at once without duplicating curriculum.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={bulkAssigning || bulkCityIds.length === 0}
+                onClick={handleBulkAssign}
+                className="px-4 py-2 bg-[#00468E] hover:bg-[#003870] text-white text-xs font-bold rounded-lg transition disabled:opacity-50 shrink-0"
+              >
+                {bulkAssigning ? 'Assigning...' : `Assign Selected (${bulkCityIds.length})`}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {unassigned.map((city) => {
+                const checked = bulkCityIds.includes(city._id);
+                return (
+                  <label
+                    key={city._id}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition ${
+                      checked
+                        ? 'bg-blue-50 border-[#00468E] text-[#00468E] font-bold'
+                        : 'bg-white border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setBulkCityIds((prev) =>
+                          prev.includes(city._id) ? prev.filter((id) => id !== city._id) : [...prev, city._id]
+                        )
+                      }
+                    />
+                    <span>{city.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-600 text-[11px]">Mode:</span>
+                <select
+                  value={bulkMode}
+                  onChange={(e) => setBulkMode(e.target.value as any)}
+                  className="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-xs font-semibold"
+                >
+                  <option value="online">Online Only</option>
+                  <option value="offline">Offline Only (requires city centres)</option>
+                  <option value="hybrid">Hybrid (requires city centres)</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-600 text-[11px]">Initial Status:</span>
+                <select
+                  value={bulkStatus}
+                  onChange={(e) => setBulkStatus(e.target.value as any)}
+                  className="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-xs font-semibold"
+                >
+                  <option value="draft">Draft</option>
+                  <option value="published">Published (Noindex)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Multi-City Selector Grid */}
       <div className="space-y-3">
@@ -400,15 +562,63 @@ export default function CourseLocationsTab({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={savingId === selectedMapping._id}
-                    onClick={() => handleUpdateMapping(selectedMapping)}
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow-xs transition disabled:opacity-50 shrink-0"
-                  >
-                    {savingId === selectedMapping._id ? 'Saving...' : `Save ${cityObj?.name || ''} Offering`}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePreviewMapping(selectedMapping._id)}
+                      className="px-3.5 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold rounded-xl transition inline-flex items-center gap-1 shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-sm">visibility</span>
+                      Scoped Preview
+                    </button>
+                    {selectedMapping.status !== 'archived' && (
+                      <button
+                        type="button"
+                        disabled={savingId === selectedMapping._id}
+                        onClick={() => handleArchiveMapping(selectedMapping)}
+                        className="px-3.5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold rounded-xl transition shrink-0"
+                      >
+                        Archive + 301
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={savingId === selectedMapping._id}
+                      onClick={() => handleUpdateMapping(selectedMapping)}
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow-xs transition disabled:opacity-50 shrink-0"
+                    >
+                      {savingId === selectedMapping._id ? 'Saving...' : `Save ${cityObj?.name || ''} Offering`}
+                    </button>
+                  </div>
                 </div>
+
+                {/* Live SEO Eligibility & Completeness Card */}
+                {selectedMapping.seoEligibility && (
+                  <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-800">
+                        SEO Eligibility Score: {selectedMapping.seoEligibility.completenessScore ?? 0}%
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          selectedMapping.seoEligibility.canIndex
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {selectedMapping.seoEligibility.effectiveIndexingState || 'draft'} ({selectedMapping.seoEligibility.robots})
+                      </span>
+                    </div>
+                    {Array.isArray(selectedMapping.seoEligibility.indexBlockers) &&
+                      selectedMapping.seoEligibility.indexBlockers.length > 0 && (
+                        <ul className="list-disc pl-4 text-[11px] text-amber-800 space-y-0.5">
+                          {selectedMapping.seoEligibility.indexBlockers.map((b: string, i: number) => (
+                            <li key={i}>{b}</li>
+                          ))}
+                        </ul>
+                      )}
+                  </div>
+                )}
 
                 {/* Delivery Mode, Status, Indexing */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -845,7 +1055,7 @@ export default function CourseLocationsTab({
                             seo: { ...m.seo, canonicalUrl: e.target.value },
                           }))
                         }
-                        placeholder={`https://programmerspoint.in${previewUrl}`}
+                        placeholder={`${SITE_URL}${previewUrl}`}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded text-xs font-mono"
                       />
                     </div>

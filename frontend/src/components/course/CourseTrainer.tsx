@@ -5,18 +5,22 @@ import Image from 'next/image';
 import { TrainerData } from '@/data/fullStackCourseData';
 
 interface CourseTrainerProps {
-  trainer: TrainerData;
+  trainer: TrainerData | null;
   onOpenEnquiryModal: (context?: string) => void;
 }
 
 export default function CourseTrainer({ trainer, onOpenEnquiryModal }: CourseTrainerProps) {
-  const [imgSrc, setImgSrc] = React.useState(trainer.image || '/images/chetan_rathore.png');
+  const [imgSrc, setImgSrc] = React.useState(trainer?.image || '/images/chetan_rathore.png');
 
   React.useEffect(() => {
-    if (trainer.image) {
+    if (trainer?.image) {
       setImgSrc(trainer.image);
     }
-  }, [trainer.image]);
+  }, [trainer?.image]);
+
+  if (!trainer) {
+    return null;
+  }
   return (
     <section id="trainer" className="w-full py-6 sm:py-8 lg:py-10 bg-surface border-b border-subtle">
       <div className="max-w-[1440px] mx-auto px-space-md sm:px-space-lg lg:px-space-xl space-y-4 sm:space-y-5">
@@ -77,19 +81,21 @@ export default function CourseTrainer({ trainer, onOpenEnquiryModal }: CourseTra
                 </p>
               </div>
 
-              {/* 3 Metrics */}
-              <div className="grid grid-cols-3 gap-2">
-                {trainer.stats.map((st, sIdx) => (
-                  <div key={sIdx} className="p-2 sm:p-2.5 rounded-lg bg-surface-white border border-subtle text-center">
-                    <span className="block text-base sm:text-lg font-extrabold text-primary">
-                      {st.value}
-                    </span>
-                    <span className="block text-[10px] sm:text-[11px] text-text-muted mt-0.5">
-                      {st.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {/* Metrics (only render when real stats exist) */}
+              {trainer.stats && trainer.stats.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {trainer.stats.map((st, sIdx) => (
+                    <div key={sIdx} className="p-2 sm:p-2.5 rounded-lg bg-surface-white border border-subtle text-center">
+                      <span className="block text-base sm:text-lg font-extrabold text-primary">
+                        {st.value}
+                      </span>
+                      <span className="block text-[10px] sm:text-[11px] text-text-muted mt-0.5">
+                        {st.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Guidance CTA */}
               <div className="pt-0.5 flex flex-wrap items-center gap-2">
@@ -98,7 +104,7 @@ export default function CourseTrainer({ trainer, onOpenEnquiryModal }: CourseTra
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-2xs"
                 >
                   <span className="material-symbols-outlined text-[16px]">support_agent</span>
-                  Book a 1-on-1 Guidance Call with Sachin Sir
+                  Book a 1-on-1 Guidance Call with {trainer.name}
                 </button>
               </div>
             </div>

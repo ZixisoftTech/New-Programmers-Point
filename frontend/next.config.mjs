@@ -21,10 +21,14 @@ const nextConfig = {
     ],
   },
   async rewrites() {
+    const uploadProxyOrigin = process.env.UPLOAD_PROXY_ORIGIN?.trim().replace(/\/+$/, '');
+    if (!uploadProxyOrigin) {
+      return [];
+    }
     return [
       {
         source: '/uploads/:path*',
-        destination: 'http://localhost:5001/uploads/:path*',
+        destination: `${uploadProxyOrigin}/uploads/:path*`,
       },
     ];
   },

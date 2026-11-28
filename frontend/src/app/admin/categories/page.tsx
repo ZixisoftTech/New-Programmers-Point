@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { slugify } from '@/utils/slugify';
+import { apiUrl } from '@/lib/config';
 
 interface Subcategory {
   _id?: string;
@@ -73,10 +74,10 @@ export default function AdminCategoriesPage() {
       setError(null);
 
       const [catRes, courseRes] = await Promise.all([
-        fetch('http://localhost:5001/api/v1/admin/categories', {
+        fetch(apiUrl('/admin/categories'), {
           headers: { Authorization: `Bearer ${token}` },
         }),
-        fetch('http://localhost:5001/api/v1/admin/courses', {
+        fetch(apiUrl('/admin/courses'), {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -163,8 +164,8 @@ export default function AdminCategoriesPage() {
 
     try {
       const url = editingCategory
-        ? `http://localhost:5001/api/v1/admin/categories/${editingCategory._id}`
-        : 'http://localhost:5001/api/v1/admin/categories';
+        ? apiUrl(`/admin/categories/${editingCategory._id}`)
+        : apiUrl('/admin/categories');
       const method = editingCategory ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -198,7 +199,7 @@ export default function AdminCategoriesPage() {
     if (!token) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/categories/${id}`, {
+      const res = await fetch(apiUrl(`/admin/categories/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });

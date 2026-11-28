@@ -1,9 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { Course } from '../models/Course.js';
 import { CourseCityMapping } from '../models/CourseCityMapping.js';
+import { TrainingCentre } from '../models/TrainingCentre.js';
 import { Blog } from '../models/Blog.js';
-import { ENV } from '../config/env.js';
+import {
+  evaluateCourseCityEligibility,
+  verifyAdminBearer,
+  verifyPreviewToken,
+} from '../services/seoEligibilityService.js';
 
 export const handleGetCourses = async (
   req: Request,
@@ -57,39 +61,7 @@ export const handleGetCourseBySlug = async (
     const { slug } = req.params;
     const { token } = req.query;
 
-    let isPreview = false;
-
-    // Check preview token if provided
-    if (token && typeof token === 'string') {
-      try {
-        const decoded = jwt.verify(token, ENV.JWT_SECRET) as { courseId?: string; type?: string };
-        if (decoded && (decoded.type === 'course_preview' || decoded.courseId)) {
-          isPreview = true;
-        }
-      } catch (e) {
-        // invalid token
-      }
-    }
-
-    // Also check Bearer admin token if provided in header
-    if (!isPreview && req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      try {
-        const parts = req.headers.authorization.split(' ');
-        if (parts.length === 2 && parts[1]) {
-          const decoded = jwt.verify(parts[1], ENV.JWT_SECRET) as { role?: string };
-          if (decoded && decoded.role === 'admin') {
-            isPreview = true;
-          }
-        }
-      } catch (e) {}
-    }
-
-    const queryFilter: Record<string, any> = { slug };
-    if (!isPreview) {
-      queryFilter.status = { $in: ['published', 'active'] };
-    }
-
-    const course = await Course.findOne(queryFilter)
+    const course = await Course.findOne({ slug })
       .populate('categoryId')
       .populate('technologyIds')
       .populate('trainerIds')
@@ -106,15 +78,35 @@ export const handleGetCourseBySlug = async (
       return;
     }
 
+    const isPublished = ['published', 'active'].includes(course.status);
+    if (!isPublished) {
+      const hasScopedPreview = verifyPreviewToken(token, {
+        resourceType: 'course',
+        resourceId: String(course._id),
+      });
+      const hasAdminSession = hasScopedPreview
+        ? true
+        : await verifyAdminBearer(req.headers.authorization);
+
+      if (!hasScopedPreview && !hasAdminSession) {
+        res.status(404).json({
+          success: false,
+          message: 'Course not found or currently not published.',
+        });
+        return;
+      }
+    }
+
     const relatedFilter: Record<string, any> = {
       _id: { $ne: course._id },
       status: { $in: ['published', 'active'] },
     };
 
-    const [cityMappings, relatedCourses, relatedBlogs] = await Promise.all([
+    const [cityMappings, allActiveCentres, relatedCourses, relatedBlogs] = await Promise.all([
       CourseCityMapping.find({ courseId: course._id, status: 'published' })
-        .populate('cityId', 'name slug state offlineAvailable onlineAvailable status')
+        .populate('cityId')
         .lean(),
+      TrainingCentre.find({ status: 'active' }).lean(),
       Course.find(relatedFilter)
         .select('name slug duration tagline')
         .sort({ displayOrder: 1 })
@@ -127,8 +119,25 @@ export const handleGetCourseBySlug = async (
         .lean(),
     ]);
 
+    const centresByCity = new Map<string, any[]>();
+    for (const centre of allActiveCentres) {
+      const key = String(centre.cityId);
+      if (!centresByCity.has(key)) centresByCity.set(key, []);
+      centresByCity.get(key)!.push(centre);
+    }
+
     const availableCities = cityMappings
-      .filter((m: any) => m.cityId && m.cityId.status === 'published')
+      .filter((m: any) => {
+        if (!m.cityId) return false;
+        const cityCentres = centresByCity.get(String(m.cityId._id)) || [];
+        const elig = evaluateCourseCityEligibility({
+          course,
+          city: m.cityId,
+          mapping: m,
+          centres: cityCentres,
+        });
+        return elig.includeInInternalLinks;
+      })
       .map((m: any) => ({
         cityId: m.cityId._id,
         name: m.cityId.name,
@@ -159,36 +168,21 @@ export const handleGetCourseByIdForPreview = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = String(req.params.id || '');
     const { token } = req.query;
 
-    let isAuthorized = false;
+    const hasScopedPreview = verifyPreviewToken(token, {
+      resourceType: 'course',
+      resourceId: id,
+    });
+    const hasAdminSession = hasScopedPreview
+      ? true
+      : await verifyAdminBearer(req.headers.authorization);
 
-    if (token && typeof token === 'string') {
-      try {
-        const decoded = jwt.verify(token, ENV.JWT_SECRET) as { courseId?: string; type?: string };
-        if (decoded && (decoded.type === 'course_preview' || decoded.courseId === id)) {
-          isAuthorized = true;
-        }
-      } catch (e) {}
-    }
-
-    if (!isAuthorized && req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      try {
-        const parts = req.headers.authorization.split(' ');
-        if (parts.length === 2 && parts[1]) {
-          const decoded = jwt.verify(parts[1], ENV.JWT_SECRET) as { role?: string };
-          if (decoded && decoded.role === 'admin') {
-            isAuthorized = true;
-          }
-        }
-      } catch (e) {}
-    }
-
-    if (!isAuthorized) {
+    if (!hasScopedPreview && !hasAdminSession) {
       res.status(403).json({
         success: false,
-        message: 'Unauthorized preview access. Valid admin or preview token required.',
+        message: 'Unauthorized preview access. Scoped preview token or admin authentication required.',
       });
       return;
     }

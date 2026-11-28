@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { apiUrl } from '@/lib/config';
 
 export default function AdminCoursesListPage() {
   const [courses, setCourses] = useState<any[]>([]);
@@ -24,7 +25,7 @@ export default function AdminCoursesListPage() {
       if (statusFilter !== 'all') q.set('status', statusFilter);
       if (categoryFilter !== 'all') q.set('category', categoryFilter);
 
-      const res = await fetch(`http://localhost:5001/api/v1/admin/courses?${q.toString()}`, {
+      const res = await fetch(apiUrl(`/admin/courses?${q.toString()}`), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -42,7 +43,7 @@ export default function AdminCoursesListPage() {
     const token = localStorage.getItem('pp_admin_token');
     if (!token) return;
 
-    fetch('http://localhost:5001/api/v1/admin/categories', {
+    fetch(apiUrl('/admin/categories'), {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())
@@ -60,7 +61,7 @@ export default function AdminCoursesListPage() {
     setActionLoadingId(id);
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/courses/${id}/duplicate`, {
+      const res = await fetch(apiUrl(`/admin/courses/${id}/duplicate`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -84,7 +85,7 @@ export default function AdminCoursesListPage() {
     setActionLoadingId(id);
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/courses/${id}/status`, {
+      const res = await fetch(apiUrl(`/admin/courses/${id}/status`), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -111,7 +112,7 @@ export default function AdminCoursesListPage() {
     setActionLoadingId(id);
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/courses/${id}/preview-token`, {
+      const res = await fetch(apiUrl(`/admin/courses/${id}/preview-token`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -134,7 +135,7 @@ export default function AdminCoursesListPage() {
     setActionLoadingId(id);
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/courses/${id}`, {
+      const res = await fetch(apiUrl(`/admin/courses/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });

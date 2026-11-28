@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
+import { apiUrl } from '@/lib/config';
 
 interface TechItem {
   _id: string;
@@ -45,7 +46,7 @@ export default function AdminTechnologiesPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('http://localhost:5001/api/v1/admin/technologies', {
+      const res = await fetch(apiUrl('/admin/technologies'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -108,7 +109,7 @@ export default function AdminTechnologiesPage() {
         reader.readAsDataURL(file);
       });
 
-      const res = await fetch('http://localhost:5001/api/v1/admin/upload', {
+      const res = await fetch(apiUrl('/admin/upload'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -152,8 +153,8 @@ export default function AdminTechnologiesPage() {
 
     try {
       const url = editingTech
-        ? `http://localhost:5001/api/v1/admin/technologies/${editingTech._id}`
-        : 'http://localhost:5001/api/v1/admin/technologies';
+        ? apiUrl(`/admin/technologies/${editingTech._id}`)
+        : apiUrl('/admin/technologies');
       const method = editingTech ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -187,7 +188,7 @@ export default function AdminTechnologiesPage() {
     if (!token) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/technologies/${id}`, {
+      const res = await fetch(apiUrl(`/admin/technologies/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -210,7 +211,7 @@ export default function AdminTechnologiesPage() {
 
     const newStatus = tech.status === 'active' ? 'inactive' : 'active';
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/technologies/${tech._id}`, {
+      const res = await fetch(apiUrl(`/admin/technologies/${tech._id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

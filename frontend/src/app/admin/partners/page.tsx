@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
+import { apiUrl } from '@/lib/config';
 
 interface PartnerItem {
   _id: string;
@@ -49,7 +50,7 @@ export default function AdminPartnersPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('http://localhost:5001/api/v1/admin/partners', {
+      const res = await fetch(apiUrl('/admin/partners'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -69,7 +70,7 @@ export default function AdminPartnersPage() {
     const token = localStorage.getItem('pp_admin_token');
     if (!token) return;
     try {
-      const res = await fetch('http://localhost:5001/api/v1/admin/courses', {
+      const res = await fetch(apiUrl('/admin/courses'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -134,7 +135,7 @@ export default function AdminPartnersPage() {
         reader.readAsDataURL(file);
       });
 
-      const res = await fetch('http://localhost:5001/api/v1/admin/upload', {
+      const res = await fetch(apiUrl('/admin/upload'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -181,8 +182,8 @@ export default function AdminPartnersPage() {
 
     try {
       const url = editingPartner
-        ? `http://localhost:5001/api/v1/admin/partners/${editingPartner._id}`
-        : 'http://localhost:5001/api/v1/admin/partners';
+        ? apiUrl(`/admin/partners/${editingPartner._id}`)
+        : apiUrl('/admin/partners');
       const method = editingPartner ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -216,7 +217,7 @@ export default function AdminPartnersPage() {
     if (!token) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/partners/${id}`, {
+      const res = await fetch(apiUrl(`/admin/partners/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -239,7 +240,7 @@ export default function AdminPartnersPage() {
 
     const newStatus = p.status === 'active' ? 'inactive' : 'active';
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/partners/${p._id}`, {
+      const res = await fetch(apiUrl(`/admin/partners/${p._id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

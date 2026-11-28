@@ -29,7 +29,21 @@ export const authenticate = async (
       return;
     }
 
-    const decoded = jwt.verify(token, ENV.JWT_SECRET) as { id: string; email: string; role: string };
+    const decoded = jwt.verify(token, ENV.JWT_SECRET) as {
+      id?: string;
+      email?: string;
+      role?: string;
+      purpose?: string;
+      type?: string;
+    };
+
+    if (!decoded.id || decoded.purpose === 'preview' || decoded.type === 'course_preview') {
+      res.status(401).json({
+        success: false,
+        message: 'Invalid authentication token scope.',
+      });
+      return;
+    }
 
     const user = await User.findById(decoded.id).select('-passwordHash');
     if (!user || user.status !== 'active') {

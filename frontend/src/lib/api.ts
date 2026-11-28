@@ -1,7 +1,6 @@
 import { ICourse, IPlacement, IPartner, IBlog } from './types';
 import { LeadFormValues } from './schema';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1';
+import { API_BASE_URL } from './config';
 
 export async function fetchCourses(params?: {
   category?: string;
@@ -130,6 +129,13 @@ export async function fetchSitemapData(): Promise<{
   cities: { slug: string; updatedAt?: string }[];
   cityCourses: { citySlug: string; courseSlug: string; updatedAt?: string }[];
   blogs: { slug: string; updatedAt?: string }[];
+  meta?: {
+    generatedAt?: string;
+    latestCourseUpdatedAt?: string;
+    latestCityUpdatedAt?: string;
+    latestCityCourseUpdatedAt?: string;
+    latestBlogUpdatedAt?: string;
+  };
 } | null> {
   try {
     const res = await fetch(`${API_BASE_URL}/seo/sitemap-data`, { cache: 'no-store' });

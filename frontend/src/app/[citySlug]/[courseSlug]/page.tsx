@@ -2,21 +2,22 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchCourseCityDetail, fetchSitemapData } from '@/lib/api';
+import { SITE_URL } from '@/lib/config';
 import { adaptCourseData } from '@/lib/courseAdapter';
 import { isReservedCitySlug, normalizeSlug } from '@/lib/reservedSlugs';
 import CoursePageTemplate from '@/components/course/CoursePageTemplate';
 
 interface CourseCityPageProps {
-  params: Promise<{
+  params: {
     citySlug: string;
     courseSlug: string;
-  }>;
-  searchParams?: Promise<{
+  };
+  searchParams?: {
     token?: string;
-  }>;
+  };
 }
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export async function generateStaticParams() {
   const sitemapData = await fetchSitemapData();
@@ -33,8 +34,8 @@ export async function generateMetadata({
   params,
   searchParams,
 }: CourseCityPageProps): Promise<Metadata> {
-  const { citySlug, courseSlug } = await params;
-  const sp = searchParams ? await searchParams : {};
+  const { citySlug, courseSlug } = params;
+  const sp = searchParams || {};
   const normalizedCity = normalizeSlug(citySlug);
 
   if (!normalizedCity || isReservedCitySlug(normalizedCity)) {
@@ -46,7 +47,7 @@ export async function generateMetadata({
     return { title: 'Course Not Available in This Location' };
   }
 
-  const { course, city, mapping } = payload;
+  const { course, city, mapping, seoEligibility } = payload;
   const title =
     mapping.seo?.metaTitle ||
     `${course.name} in ${city.name} | Programmers Point`;
@@ -57,13 +58,19 @@ export async function generateMetadata({
     course.tagline ||
     course.overview;
   const canonical =
-    mapping.seo?.canonicalUrl || `https://programmerspoint.in/${city.slug}/${course.slug}`;
+    mapping.seo?.canonicalUrl ||
+    seoEligibility?.canonicalUrl ||
+    `${SITE_URL}/${city.slug}/${course.slug}`;
 
-  const isIndexable =
-    city.status === 'published' &&
-    ['published', 'active'].includes(course.status) &&
-    mapping.status === 'published' &&
-    mapping.seo?.indexingState === 'published_index';
+  const isIndexable = Boolean(
+    seoEligibility
+      ? seoEligibility.canIndex
+      : city.status === 'published' &&
+        city.seo?.indexingState === 'published_index' &&
+        ['published', 'active'].includes(course.status) &&
+        mapping.status === 'published' &&
+        mapping.seo?.indexingState === 'published_index'
+  );
 
   return {
     title,
@@ -94,8 +101,8 @@ export default async function CourseCityDetailPage({
   params,
   searchParams,
 }: CourseCityPageProps) {
-  const { citySlug, courseSlug } = await params;
-  const sp = searchParams ? await searchParams : {};
+  const { citySlug, courseSlug } = params;
+  const sp = searchParams || {};
   const normalizedCity = normalizeSlug(citySlug);
 
   if (!normalizedCity || isReservedCitySlug(normalizedCity)) {
@@ -151,10 +158,10 @@ export default async function CourseCityDetailPage({
     '@type': 'Course',
     name: `${course.name} in ${city.name}`,
     description: adaptedData.metaDescription,
-    provider: {
+      provider: {
       '@type': 'EducationalOrganization',
       name: 'Programmers Point',
-      sameAs: 'https://programmerspoint.in',
+      sameAs: SITE_URL,
     },
     ...(courseInstances.length > 0 ? { hasCourseInstance: courseInstances } : {}),
   };
@@ -163,13 +170,13 @@ export default async function CourseCityDetailPage({
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://programmerspoint.in' },
-      { '@type': 'ListItem', position: 2, name: city.name, item: `https://programmerspoint.in/${city.slug}` },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: city.name, item: `${SITE_URL}/${city.slug}` },
       {
         '@type': 'ListItem',
         position: 3,
         name: course.name,
-        item: `https://programmerspoint.in/${city.slug}/${course.slug}`,
+        item: `${SITE_URL}/${city.slug}/${course.slug}`,
       },
     ],
   };

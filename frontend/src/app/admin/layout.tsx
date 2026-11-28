@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { apiUrl } from '@/lib/config';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -23,7 +24,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const performQuickLogin = async () => {
     try {
       setAutoLoggingIn(true);
-      const res = await fetch('http://localhost:5001/api/v1/auth/login', {
+      const res = await fetch(apiUrl('/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: 'admin@programmerspoint.in', password: 'AdminPassword2026!' }),

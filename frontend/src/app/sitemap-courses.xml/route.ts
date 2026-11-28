@@ -1,17 +1,25 @@
 import { NextResponse } from 'next/server';
 import { fetchSitemapData, fetchCourses } from '@/lib/api';
+import { SITE_URL } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const baseUrl = 'https://programmerspoint.in';
   const [sitemapData, fallbackCourses] = await Promise.all([fetchSitemapData(), fetchCourses()]);
-  const courses = sitemapData?.courses || fallbackCourses;
+  const rawCourses = sitemapData?.courses || fallbackCourses;
+
+  const seen = new Set<string>();
+  const courses = rawCourses.filter((c: any) => {
+    const slug = String(c?.slug || '').trim().toLowerCase();
+    if (!slug || seen.has(slug)) return false;
+    seen.add(slug);
+    return true;
+  });
 
   const urls = courses
     .map(
       (c: any) => `  <url>
-    <loc>${baseUrl}/courses/${c.slug}</loc>
+    <loc>${SITE_URL}/courses/${c.slug}</loc>
     <lastmod>${c.updatedAt ? new Date(c.updatedAt).toISOString() : new Date().toISOString()}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>

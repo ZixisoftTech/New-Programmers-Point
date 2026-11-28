@@ -22,13 +22,13 @@ export interface CourseBatchData {
   campus: string;
   type: string;
   location: string;
-  seatsStatus: string;
-  seatsColor: string;
-  startDate: string;
-  timing: string;
+  seatsStatus?: string;
+  seatsColor?: string;
+  startDate?: string;
+  timing?: string;
   tag: string;
-  note: string;
-  reserveFee: string;
+  note?: string;
+  reserveFee?: string;
 }
 
 export interface WhyLearnReason {
@@ -225,7 +225,7 @@ export interface FullStackCoursePageData {
   audienceHeader?: AudienceHeader;
   whoShouldJoin: WhoShouldJoinItem[];
   pedagogy: PedagogyStage[];
-  trainer: TrainerData;
+  trainer: TrainerData | null;
   placement: {
     roles: PlacementRole[];
     hiringPartnersCount: string;

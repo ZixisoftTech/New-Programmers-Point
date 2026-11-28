@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { City } from '../models/City.js';
 import { TrainingCentre } from '../models/TrainingCentre.js';
 import { CourseCityMapping } from '../models/CourseCityMapping.js';
@@ -7,71 +6,97 @@ import { Course } from '../models/Course.js';
 import { Category } from '../models/Category.js';
 import { Blog } from '../models/Blog.js';
 import { Redirect } from '../models/Redirect.js';
-import { ENV } from '../config/env.js';
 import { isReservedCitySlug, normalizeSlug } from '../constants/reservedSlugs.js';
+import {
+  evaluateCityEligibility,
+  evaluateCourseCityEligibility,
+  PreviewResourceType,
+  verifyAdminBearer,
+  verifyPreviewToken,
+} from '../services/seoEligibilityService.js';
 
-function checkPreviewAuthorization(req: Request): boolean {
-  const { token } = req.query;
-  if (token && typeof token === 'string') {
-    try {
-      const decoded = jwt.verify(token, ENV.JWT_SECRET) as { type?: string; role?: string };
-      if (decoded && (decoded.type === 'course_preview' || decoded.role === 'admin')) {
-        return true;
-      }
-    } catch {
-      // ignore invalid token
-    }
+async function isAuthorizedForPreview(
+  req: Request,
+  expected: { resourceType: PreviewResourceType; resourceId: string }
+): Promise<boolean> {
+  if (verifyPreviewToken(req.query.token, expected)) {
+    return true;
   }
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-    try {
-      const parts = req.headers.authorization.split(' ');
-      if (parts.length === 2 && parts[1]) {
-        const decoded = jwt.verify(parts[1], ENV.JWT_SECRET) as { role?: string };
-        if (decoded && decoded.role === 'admin') return true;
-      }
-    } catch {
-      // ignore invalid token
-    }
-  }
-  return false;
+  return verifyAdminBearer(req.headers.authorization);
 }
 
-// List active/published cities for navigation, footer, homepage & city selectors
+// List published & eligible cities for navigation, footer, homepage & city selectors
 export const getPublicCities = async (
   _req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const cities = await City.find({ status: 'published' })
-      .select('name slug state isPriority displayOrder offlineAvailable onlineAvailable introHeading seo')
-      .sort({ isPriority: -1, displayOrder: 1, name: 1 })
-      .lean();
-
-    const [centres, mappingCounts] = await Promise.all([
-      TrainingCentre.find({ status: 'active' }).select('cityId name addressLine').lean(),
-      CourseCityMapping.aggregate([
-        { $match: { status: 'published' } },
-        { $group: { _id: '$cityId', count: { $sum: 1 } } },
-      ]),
+    const [cities, centres, mappings] = await Promise.all([
+      City.find({ status: 'published' })
+        .sort({ isPriority: -1, displayOrder: 1, name: 1 })
+        .lean(),
+      TrainingCentre.find({ status: 'active' }).lean(),
+      CourseCityMapping.find({ status: 'published' })
+        .populate('courseId', 'status overview')
+        .lean(),
     ]);
 
-    const centreCountMap = new Map<string, number>();
+    const centresByCity = new Map<string, any[]>();
     for (const c of centres) {
       const k = String(c.cityId);
-      centreCountMap.set(k, (centreCountMap.get(k) || 0) + 1);
+      if (!centresByCity.has(k)) centresByCity.set(k, []);
+      centresByCity.get(k)!.push(c);
     }
 
-    const courseCountMap = new Map<string, number>();
-    for (const m of mappingCounts) {
-      courseCountMap.set(String(m._id), m.count);
+    const cityById = new Map<string, any>();
+    for (const c of cities) {
+      cityById.set(String(c._id), c);
     }
 
-    const data = cities.map((c) => ({
-      ...c,
-      centreCount: c.offlineAvailable ? centreCountMap.get(String(c._id)) || 0 : 0,
-      courseCount: courseCountMap.get(String(c._id)) || 0,
-    }));
+    const validCourseCountMap = new Map<string, number>();
+    for (const m of mappings as any[]) {
+      const city = cityById.get(String(m.cityId));
+      if (!city || !m.courseId) continue;
+      const cityCentres = centresByCity.get(String(city._id)) || [];
+      const elig = evaluateCourseCityEligibility({
+        course: m.courseId,
+        city,
+        mapping: m,
+        centres: cityCentres,
+      });
+      if (elig.isPubliclyVisible) {
+        const k = String(city._id);
+        validCourseCountMap.set(k, (validCourseCountMap.get(k) || 0) + 1);
+      }
+    }
+
+    const data = cities
+      .map((city) => {
+        const id = String(city._id);
+        const cityCentres = centresByCity.get(id) || [];
+        const seoEligibility = evaluateCityEligibility({ city, centres: cityCentres });
+        return {
+          _id: city._id,
+          name: city.name,
+          slug: city.slug,
+          state: city.state,
+          isPriority: city.isPriority,
+          displayOrder: city.displayOrder,
+          offlineAvailable: city.offlineAvailable,
+          onlineAvailable: city.onlineAvailable,
+          introHeading: city.introHeading,
+          seo: {
+            indexingState: seoEligibility.effectiveIndexingState,
+            robots: seoEligibility.robots,
+          },
+          centreCount: city.offlineAvailable ? cityCentres.length : 0,
+          courseCount: validCourseCountMap.get(id) || 0,
+          seoEligibility,
+          includeInInternalLinks: seoEligibility.includeInInternalLinks,
+        };
+      })
+      .filter((c) => c.seoEligibility.isPubliclyVisible);
 
     res.json({ success: true, data });
   } catch (error) {
@@ -92,13 +117,7 @@ export const getPublicCityBySlug = async (
       return;
     }
 
-    const isPreview = checkPreviewAuthorization(req);
-    const cityFilter: Record<string, any> = { slug: citySlug };
-    if (!isPreview) {
-      cityFilter.status = 'published';
-    }
-
-    const city = await City.findOne(cityFilter)
+    const city = await City.findOne({ slug: citySlug })
       .populate('localTrainerIds')
       .populate('localReviewIds')
       .populate('localBatchIds')
@@ -109,12 +128,28 @@ export const getPublicCityBySlug = async (
       return;
     }
 
+    const isPreview = await isAuthorizedForPreview(req, {
+      resourceType: 'city',
+      resourceId: String(city._id),
+    });
+
+    if (city.status !== 'published' && !isPreview) {
+      res.status(404).json({ success: false, message: 'City landing page not found' });
+      return;
+    }
+
     // Only load physical centres if offline classroom training is actually available in this city
     const centres = city.offlineAvailable
       ? await TrainingCentre.find({ cityId: city._id, status: 'active' })
           .sort({ isHQ: -1, displayOrder: 1 })
           .lean()
       : [];
+
+    const seoEligibility = evaluateCityEligibility({ city, centres });
+    if (!isPreview && !seoEligibility.isPubliclyVisible) {
+      res.status(404).json({ success: false, message: 'City landing page not found' });
+      return;
+    }
 
     const mappingFilter: Record<string, any> = { cityId: city._id };
     if (!isPreview) {
@@ -128,22 +163,28 @@ export const getPublicCityBySlug = async (
           'name slug category categoryId duration level tagline overview thumbnail rating reviewCount feesAndEmi status isPopular displayOrder',
         populate: { path: 'categoryId', select: 'name slug' },
       })
-      .populate('centreIds', 'name addressLine landmark pincode phone timings mapUrl isHQ facilities status')
+      .populate('centreIds', 'name addressLine landmark pincode phone timings mapUrl isHQ facilities status cityId')
       .populate('batchIds')
       .populate('localTrainerIds')
       .populate('localReviewIds')
       .lean();
 
-    // Only keep mappings whose master course is published (unless preview) and delivery is valid
-    const validMappings = rawMappings.filter((m: any) => {
-      if (!m.courseId) return false;
-      if (!isPreview && !['published', 'active'].includes(m.courseId.status)) return false;
-      const hasOnline = Boolean(m.onlineAvailable && city.onlineAvailable);
-      const hasOffline = Boolean(
-        m.offlineAvailable && city.offlineAvailable && centres.length > 0
-      );
-      return hasOnline || hasOffline;
-    });
+    const validMappings = rawMappings
+      .map((m: any) => {
+        if (!m.courseId) return null;
+        const mElig = evaluateCourseCityEligibility({
+          course: m.courseId,
+          city,
+          mapping: m,
+          centres,
+        });
+        if (!isPreview && !mElig.isPubliclyVisible) return null;
+        return {
+          ...m,
+          seoEligibility: mElig,
+        };
+      })
+      .filter(Boolean);
 
     // Derive categories available in this city
     const categoryMap = new Map<string, any>();
@@ -163,9 +204,10 @@ export const getPublicCityBySlug = async (
       }
     }
 
-    const categories = categoryMap.size > 0
-      ? Array.from(categoryMap.values())
-      : await Category.find({ status: 'active' }).select('name slug').sort({ displayOrder: 1 }).lean();
+    const categories =
+      categoryMap.size > 0
+        ? Array.from(categoryMap.values())
+        : await Category.find({ status: 'active' }).select('name slug').sort({ displayOrder: 1 }).lean();
 
     const blogs = await Blog.find({ status: 'published' })
       .select('title slug excerpt category readTime publishedAt')
@@ -181,6 +223,7 @@ export const getPublicCityBySlug = async (
         mappings: validMappings,
         categories,
         blogs,
+        seoEligibility,
       },
     });
   } catch (error) {
@@ -203,22 +246,13 @@ export const getPublicCourseCityDetail = async (
       return;
     }
 
-    const isPreview = checkPreviewAuthorization(req);
-
-    const cityFilter: Record<string, any> = { slug: citySlug };
-    const courseFilter: Record<string, any> = { slug: courseSlug };
-    if (!isPreview) {
-      cityFilter.status = 'published';
-      courseFilter.status = { $in: ['published', 'active'] };
-    }
-
     const [city, course] = await Promise.all([
-      City.findOne(cityFilter)
+      City.findOne({ slug: citySlug })
         .populate('localTrainerIds')
         .populate('localReviewIds')
         .populate('localBatchIds')
         .lean(),
-      Course.findOne(courseFilter)
+      Course.findOne({ slug: courseSlug })
         .populate('categoryId')
         .populate('technologyIds')
         .populate('trainerIds')
@@ -236,15 +270,10 @@ export const getPublicCourseCityDetail = async (
       return;
     }
 
-    const mappingFilter: Record<string, any> = {
+    const mapping = await CourseCityMapping.findOne({
       courseId: course._id,
       cityId: city._id,
-    };
-    if (!isPreview) {
-      mappingFilter.status = 'published';
-    }
-
-    const mapping = await CourseCityMapping.findOne(mappingFilter)
+    })
       .populate('centreIds')
       .populate('batchIds')
       .populate('localTrainerIds')
@@ -259,6 +288,24 @@ export const getPublicCourseCityDetail = async (
       return;
     }
 
+    const isPreview = await isAuthorizedForPreview(req, {
+      resourceType: 'course_city',
+      resourceId: String(mapping._id),
+    });
+
+    if (
+      !isPreview &&
+      (city.status !== 'published' ||
+        !['published', 'active'].includes(course.status) ||
+        mapping.status !== 'published')
+    ) {
+      res.status(404).json({
+        success: false,
+        message: 'Course offering is not currently published.',
+      });
+      return;
+    }
+
     // Verify real delivery availability
     const cityCentres = city.offlineAvailable
       ? await TrainingCentre.find({ cityId: city._id, status: 'active' })
@@ -267,7 +314,9 @@ export const getPublicCourseCityDetail = async (
       : [];
 
     const activeAssignedCentres = Array.isArray(mapping.centreIds)
-      ? (mapping.centreIds as any[]).filter((c) => c && c.status === 'active')
+      ? (mapping.centreIds as any[]).filter(
+          (c) => c && c.status === 'active' && String(c.cityId) === String(city._id)
+        )
       : [];
 
     const centres =
@@ -282,7 +331,14 @@ export const getPublicCourseCityDetail = async (
     );
     const effectiveOnlineAvailable = Boolean(city.onlineAvailable && mapping.onlineAvailable);
 
-    if (!effectiveOfflineAvailable && !effectiveOnlineAvailable) {
+    const seoEligibility = evaluateCourseCityEligibility({
+      course,
+      city,
+      mapping,
+      centres: cityCentres,
+    });
+
+    if (!isPreview && (!seoEligibility.isPubliclyVisible || (!effectiveOfflineAvailable && !effectiveOnlineAvailable))) {
       res.status(404).json({
         success: false,
         message: `No valid training delivery mode is currently active for this course in ${city.name}.`,
@@ -290,33 +346,51 @@ export const getPublicCourseCityDetail = async (
       return;
     }
 
-    // Internal links: other courses in same city, other cities for same course, relevant blogs
-    const [siblingCityMappings, siblingCourseCities, relatedBlogs] = await Promise.all([
+    // Internal links: strictly filter through central SEO Eligibility Engine (exclude noindex / draft / archived / invalid)
+    const [siblingCityMappings, siblingCourseCities, relatedBlogs, allActiveCentres] = await Promise.all([
       CourseCityMapping.find({
         cityId: city._id,
         courseId: { $ne: course._id },
         status: 'published',
       })
-        .populate('courseId', 'name slug duration tagline status')
-        .limit(6)
+        .populate('courseId')
+        .limit(12)
         .lean(),
       CourseCityMapping.find({
         courseId: course._id,
         cityId: { $ne: city._id },
         status: 'published',
       })
-        .populate('cityId', 'name slug state status')
-        .limit(8)
+        .populate('cityId')
+        .limit(16)
         .lean(),
       Blog.find({ status: 'published' })
         .select('title slug excerpt readTime category')
         .sort({ publishedAt: -1 })
         .limit(3)
         .lean(),
+      TrainingCentre.find({ status: 'active' }).lean(),
     ]);
 
+    const centresByCity = new Map<string, any[]>();
+    for (const c of allActiveCentres) {
+      const k = String(c.cityId);
+      if (!centresByCity.has(k)) centresByCity.set(k, []);
+      centresByCity.get(k)!.push(c);
+    }
+
     const otherCoursesInCity = siblingCityMappings
-      .filter((m: any) => m.courseId && ['published', 'active'].includes(m.courseId.status))
+      .filter((m: any) => {
+        if (!m.courseId) return false;
+        const elig = evaluateCourseCityEligibility({
+          course: m.courseId,
+          city,
+          mapping: m,
+          centres: cityCentres,
+        });
+        return elig.includeInInternalLinks;
+      })
+      .slice(0, 6)
       .map((m: any) => ({
         name: m.courseId.name,
         slug: m.courseId.slug,
@@ -325,7 +399,18 @@ export const getPublicCourseCityDetail = async (
       }));
 
     const otherCitiesForCourse = siblingCourseCities
-      .filter((m: any) => m.cityId && m.cityId.status === 'published')
+      .filter((m: any) => {
+        if (!m.cityId) return false;
+        const siblingCentres = centresByCity.get(String(m.cityId._id)) || [];
+        const elig = evaluateCourseCityEligibility({
+          course,
+          city: m.cityId,
+          mapping: m,
+          centres: siblingCentres,
+        });
+        return elig.includeInInternalLinks;
+      })
+      .slice(0, 8)
       .map((m: any) => ({
         name: m.cityId.name,
         slug: m.cityId.slug,
@@ -344,6 +429,7 @@ export const getPublicCourseCityDetail = async (
         otherCoursesInCity,
         otherCitiesForCourse,
         relatedBlogs,
+        seoEligibility,
       },
     });
   } catch (error) {
@@ -351,7 +437,7 @@ export const getPublicCourseCityDetail = async (
   }
 };
 
-// Sitemap data strictly excluding draft, noindex, archived, or invalid mappings
+// Sitemap data strictly governed by central SEO Eligibility Engine (deduplicated, no noindex/draft/archived/invalid)
 export const getPublicSitemapData = async (
   _req: Request,
   res: Response,
@@ -360,38 +446,65 @@ export const getPublicSitemapData = async (
   try {
     const publishedCourseFilter: Record<string, any> = { status: { $in: ['published', 'active'] } };
 
-    const [courses, cities, mappings, blogs] = await Promise.all([
-      Course.find(publishedCourseFilter)
-        .select('slug updatedAt')
-        .lean(),
-      City.find({
-        status: 'published',
-        'seo.indexingState': 'published_index',
-      })
-        .select('slug updatedAt offlineAvailable onlineAvailable')
-        .lean(),
-      CourseCityMapping.find({
-        status: 'published',
-        'seo.indexingState': 'published_index',
-      })
-        .populate('courseId', 'slug status')
-        .populate('cityId', 'slug status offlineAvailable onlineAvailable seo.indexingState')
-        .select('courseId cityId offlineAvailable onlineAvailable updatedAt')
+    const [courses, cities, centres, mappings, blogs] = await Promise.all([
+      Course.find(publishedCourseFilter).select('slug status overview updatedAt').lean(),
+      City.find({ status: 'published' }).lean(),
+      TrainingCentre.find({ status: 'active' }).lean(),
+      CourseCityMapping.find({ status: 'published' })
+        .populate('courseId', 'slug status overview updatedAt')
+        .populate('cityId')
         .lean(),
       Blog.find({ status: 'published' }).select('slug updatedAt').lean(),
     ]);
 
+    const centresByCity = new Map<string, any[]>();
+    for (const c of centres) {
+      const k = String(c.cityId);
+      if (!centresByCity.has(k)) centresByCity.set(k, []);
+      centresByCity.get(k)!.push(c);
+    }
+
+    const seenCourseSlugs = new Set<string>();
+    const validCourses = courses
+      .filter((c) => {
+        const s = String(c.slug || '').trim().toLowerCase();
+        if (!s || seenCourseSlugs.has(s)) return false;
+        seenCourseSlugs.add(s);
+        return true;
+      })
+      .map((c) => ({ slug: c.slug, updatedAt: c.updatedAt }));
+
+    const seenCitySlugs = new Set<string>();
+    const validCities = cities
+      .filter((city) => {
+        const s = String(city.slug || '').trim().toLowerCase();
+        if (!s || seenCitySlugs.has(s)) return false;
+        const cityCentres = centresByCity.get(String(city._id)) || [];
+        const elig = evaluateCityEligibility({ city, centres: cityCentres });
+        if (!elig.includeInSitemap) return false;
+        seenCitySlugs.add(s);
+        return true;
+      })
+      .map((c) => ({ slug: c.slug, updatedAt: c.updatedAt }));
+
+    const seenCityCourseKeys = new Set<string>();
     const validCityCourses = mappings
       .filter((m: any) => {
         const c = m.courseId;
         const ct = m.cityId;
         if (!c || !ct) return false;
-        if (!['published', 'active'].includes(c.status)) return false;
-        if (ct.status !== 'published') return false;
-        const hasDelivery =
-          (m.onlineAvailable && ct.onlineAvailable) ||
-          (m.offlineAvailable && ct.offlineAvailable);
-        return Boolean(hasDelivery);
+        const key = `${String(ct.slug).toLowerCase()}/${String(c.slug).toLowerCase()}`;
+        if (seenCityCourseKeys.has(key)) return false;
+        const cityCentres = centresByCity.get(String(ct._id)) || [];
+        const elig = evaluateCourseCityEligibility({
+          course: c,
+          city: ct,
+          mapping: m,
+          centres: cityCentres,
+        });
+        if (!elig.includeInSitemap) return false;
+        seenCityCourseKeys.add(key);
+        return true;
       })
       .map((m: any) => ({
         citySlug: m.cityId.slug,
@@ -399,13 +512,39 @@ export const getPublicSitemapData = async (
         updatedAt: m.updatedAt,
       }));
 
+    const seenBlogSlugs = new Set<string>();
+    const validBlogs = blogs
+      .filter((b) => {
+        const s = String(b.slug || '').trim().toLowerCase();
+        if (!s || seenBlogSlugs.has(s)) return false;
+        seenBlogSlugs.add(s);
+        return true;
+      })
+      .map((b) => ({ slug: b.slug, updatedAt: b.updatedAt }));
+
+    const maxIso = (dates: Array<Date | string | undefined>): string => {
+      const timestamps = dates
+        .map((d) => (d ? new Date(d).getTime() : 0))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      return timestamps.length > 0
+        ? new Date(Math.max(...timestamps)).toISOString()
+        : new Date().toISOString();
+    };
+
     res.json({
       success: true,
       data: {
-        courses: courses.map((c) => ({ slug: c.slug, updatedAt: c.updatedAt })),
-        cities: cities.map((c) => ({ slug: c.slug, updatedAt: c.updatedAt })),
+        courses: validCourses,
+        cities: validCities,
         cityCourses: validCityCourses,
-        blogs: blogs.map((b) => ({ slug: b.slug, updatedAt: b.updatedAt })),
+        blogs: validBlogs,
+        meta: {
+          generatedAt: new Date().toISOString(),
+          latestCourseUpdatedAt: maxIso(validCourses.map((c) => c.updatedAt)),
+          latestCityUpdatedAt: maxIso(validCities.map((c) => c.updatedAt)),
+          latestCityCourseUpdatedAt: maxIso(validCityCourses.map((c) => c.updatedAt)),
+          latestBlogUpdatedAt: maxIso(validBlogs.map((b) => b.updatedAt)),
+        },
       },
     });
   } catch (error) {
@@ -413,7 +552,23 @@ export const getPublicSitemapData = async (
   }
 };
 
-// Redirect check endpoint for Next.js middleware (301/302/410)
+// Bulk active redirect list for Next.js Edge middleware cache
+export const getPublicActiveRedirects = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const rules = await Redirect.find({ isActive: true })
+      .select('fromPath toPath statusCode updatedAt')
+      .lean();
+    res.json({ success: true, data: rules });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Redirect check endpoint (single-path lookup / hit tracking)
 export const checkPublicRedirect = async (
   req: Request,
   res: Response,

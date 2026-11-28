@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { API_ORIGIN } from '@/lib/config';
 
 export async function GET(
   _request: NextRequest,
@@ -31,6 +32,7 @@ export async function GET(
       else if (ext === '.webp') contentType = 'image/webp';
       else if (ext === '.svg') contentType = 'image/svg+xml';
       else if (ext === '.gif') contentType = 'image/gif';
+      else if (ext === '.pdf') contentType = 'application/pdf';
 
       return new NextResponse(new Uint8Array(buffer), {
         headers: {
@@ -40,8 +42,8 @@ export async function GET(
       });
     }
 
-    // Fallback: proxy to backend port 5001
-    const res = await fetch(`http://localhost:5001/uploads/${filename}`);
+    // Fallback: proxy to configured backend API origin
+    const res = await fetch(`${API_ORIGIN}/uploads/${filename}`);
     if (res.ok) {
       const arrayBuffer = await res.arrayBuffer();
       const contentType = res.headers.get('content-type') || 'application/octet-stream';

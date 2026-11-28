@@ -1,17 +1,23 @@
 import { NextResponse } from 'next/server';
 import { fetchSitemapData } from '@/lib/api';
+import { SITE_URL } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const baseUrl = 'https://programmerspoint.in';
-  const sitemapData = await fetchSitemapData();
-  const cities = sitemapData?.cities || [];
+  const data = await fetchSitemapData();
+  const seen = new Set<string>();
+  const cities = (data?.cities || []).filter((c) => {
+    const slug = String(c?.slug || '').trim().toLowerCase();
+    if (!slug || seen.has(slug)) return false;
+    seen.add(slug);
+    return true;
+  });
 
   const urls = cities
     .map(
       (c) => `  <url>
-    <loc>${baseUrl}/${c.slug}</loc>
+    <loc>${SITE_URL}/${c.slug}</loc>
     <lastmod>${c.updatedAt ? new Date(c.updatedAt).toISOString() : new Date().toISOString()}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>

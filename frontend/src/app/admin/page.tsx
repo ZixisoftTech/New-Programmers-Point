@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { apiUrl } from '@/lib/config';
 
 export default function AdminDashboardPage() {
   const [courses, setCourses] = useState<any[]>([]);
@@ -23,13 +24,13 @@ export default function AdminDashboardPage() {
 
       try {
         const [courseRes, batchRes, trainerRes] = await Promise.all([
-          fetch('http://localhost:5001/api/v1/admin/courses?limit=10', {
+          fetch(apiUrl('/admin/courses?limit=10'), {
             headers: { Authorization: `Bearer ${token}` },
           }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/batches', {
+          fetch(apiUrl('/admin/batches'), {
             headers: { Authorization: `Bearer ${token}` },
           }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/trainers', {
+          fetch(apiUrl('/admin/trainers'), {
             headers: { Authorization: `Bearer ${token}` },
           }).then((r) => r.json()),
         ]);

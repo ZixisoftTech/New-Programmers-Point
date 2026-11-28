@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { apiUrl } from '@/lib/config';
 
 interface RedirectItem {
   _id: string;
@@ -32,7 +33,7 @@ export default function AdminRedirectsPage() {
     if (!token) return;
     try {
       setLoading(true);
-      const res = await fetch('http://localhost:5001/api/v1/admin/redirects', {
+      const res = await fetch(apiUrl('/admin/redirects'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -68,8 +69,8 @@ export default function AdminRedirectsPage() {
 
     try {
       const url = editingId
-        ? `http://localhost:5001/api/v1/admin/redirects/${editingId}`
-        : 'http://localhost:5001/api/v1/admin/redirects';
+        ? apiUrl(`/admin/redirects/${editingId}`)
+        : apiUrl('/admin/redirects');
       const method = editingId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -94,7 +95,7 @@ export default function AdminRedirectsPage() {
     if (!confirm('Delete this redirect rule?')) return;
     const token = localStorage.getItem('pp_admin_token');
     if (!token) return;
-    const res = await fetch(`http://localhost:5001/api/v1/admin/redirects/${id}`, {
+    const res = await fetch(apiUrl(`/admin/redirects/${id}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });

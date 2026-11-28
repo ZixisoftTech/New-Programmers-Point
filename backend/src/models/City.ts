@@ -135,11 +135,8 @@ CitySchema.pre('save', function () {
     this.seo.robots = 'noindex, nofollow';
   } else if (this.status === 'published') {
     if (this.seo.indexingState === 'draft' || this.seo.indexingState === 'archived') {
-      // Only default to published_index if introduction has meaningful content (>= 40 chars)
-      this.seo.indexingState =
-        this.introduction && this.introduction.trim().length >= 40
-          ? 'published_index'
-          : 'published_noindex';
+      // Never auto-index based on character count; require explicit indexing approval via SEO Eligibility Engine
+      this.seo.indexingState = 'published_noindex';
     }
     this.seo.robots =
       this.seo.indexingState === 'published_index' ? 'index, follow' : 'noindex, follow';

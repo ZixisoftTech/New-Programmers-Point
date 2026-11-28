@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { apiUrl } from '@/lib/config';
 
 export default function AdminLeadsPage() {
   const [leads, setLeads] = useState<any[]>([]);
@@ -11,7 +12,7 @@ export default function AdminLeadsPage() {
     if (!token) return;
     try {
       setLoading(true);
-      const res = await fetch('http://localhost:5001/api/v1/enquiries', {
+      const res = await fetch(apiUrl('/enquiries'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();

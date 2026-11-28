@@ -68,63 +68,90 @@ export default function CourseBatchesFees({
           </span>
         </div>
 
-        {/* 3 Batch Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          {batches.map((batch, idx) => (
-            <div
-              key={idx}
-              className="p-3.5 sm:p-4 rounded-xl bg-surface border border-subtle shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary text-white">
-                    {batch.type}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${batch.seatsColor}`}>
-                    {batch.seatsStatus}
-                  </span>
+        {/* Real Batch Cards Grid or Enquiry Fallback */}
+        {batches.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            {batches.map((batch, idx) => (
+              <div
+                key={idx}
+                className="p-3.5 sm:p-4 rounded-xl bg-surface border border-subtle shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary text-white">
+                      {batch.type}
+                    </span>
+                    {batch.seatsStatus && (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${batch.seatsColor || ''}`}>
+                        {batch.seatsStatus}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-primary">
+                      {batch.campus}
+                    </h3>
+                    <p className="text-xs text-text-muted mt-0.5 leading-snug">
+                      {batch.location}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1 pt-1.5 border-t border-subtle text-xs">
+                    {batch.startDate && (
+                      <div className="flex items-center gap-1.5 text-on-surface">
+                        <span className="material-symbols-outlined text-primary text-[16px]">calendar_today</span>
+                        <span className="font-semibold">{batch.startDate}</span>
+                      </div>
+                    )}
+                    {batch.timing && (
+                      <div className="flex items-center gap-1.5 text-on-surface">
+                        <span className="material-symbols-outlined text-primary text-[16px]">schedule</span>
+                        <span>{batch.timing}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 text-on-surface">
+                      <span className="material-symbols-outlined text-primary text-[16px]">terminal</span>
+                      <span>{batch.tag}</span>
+                    </div>
+                  </div>
+
+                  {batch.note && (
+                    <div className="p-2 rounded-lg bg-surface-white border border-subtle text-[11px] font-semibold text-secondary">
+                      💡 {batch.note}
+                    </div>
+                  )}
                 </div>
 
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-primary">
-                    {batch.campus}
-                  </h3>
-                  <p className="text-xs text-text-muted mt-0.5 leading-snug">
-                    {batch.location}
-                  </p>
-                </div>
-
-                <div className="space-y-1 pt-1.5 border-t border-subtle text-xs">
-                  <div className="flex items-center gap-1.5 text-on-surface">
-                    <span className="material-symbols-outlined text-primary text-[16px]">calendar_today</span>
-                    <span className="font-semibold">{batch.startDate}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-on-surface">
-                    <span className="material-symbols-outlined text-primary text-[16px]">schedule</span>
-                    <span>{batch.timing}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-on-surface">
-                    <span className="material-symbols-outlined text-primary text-[16px]">terminal</span>
-                    <span>{batch.tag}</span>
-                  </div>
-                </div>
-
-                <div className="p-2 rounded-lg bg-surface-white border border-subtle text-[11px] font-semibold text-secondary">
-                  💡 {batch.note}
+                <div className="pt-2.5 mt-2.5 border-t border-subtle flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => onOpenEnquiryModal(`Batch: ${batch.campus}`)}
+                    className="w-full py-2 rounded-lg text-xs font-bold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-2xs text-center"
+                  >
+                    {batch.reserveFee ? `Reserve Seat @ ${batch.reserveFee}` : 'Request Batch Details & Demo'}
+                  </button>
                 </div>
               </div>
-
-              <div className="pt-2.5 mt-2.5 border-t border-subtle flex items-center justify-between gap-2">
-                <button
-                  onClick={() => onOpenEnquiryModal(`Batch: ${batch.campus}`)}
-                  className="w-full py-2 rounded-lg text-xs font-bold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-2xs text-center"
-                >
-                  Reserve Seat @ {batch.reserveFee}
-                </button>
-              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-5 sm:p-6 rounded-xl bg-surface border border-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-sm sm:text-base font-bold text-primary">
+                Next Cohort Schedule Available on Request
+              </h3>
+              <p className="text-xs sm:text-sm text-text-muted max-w-2xl">
+                Connect with our admissions team to receive verified upcoming batch dates, timings, and a complimentary demo session tailored to your availability.
+              </p>
             </div>
-          ))}
-        </div>
+            <button
+              onClick={() => onOpenEnquiryModal('Request Upcoming Batch Schedule')}
+              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary-container transition shadow-2xs shrink-0"
+            >
+              Get Upcoming Batch Schedule →
+            </button>
+          </div>
+        )}
 
         {/* Instant WhatsApp Placement & Syllabus Report Trigger */}
         <div className="p-3 sm:p-4 rounded-xl bg-accent-green/5 border border-accent-green/20 flex flex-col sm:flex-row items-center justify-between gap-3">

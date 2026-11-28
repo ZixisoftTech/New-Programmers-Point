@@ -6,13 +6,13 @@ import CoursePageTemplate from '@/components/course/CoursePageTemplate';
 import Link from 'next/link';
 
 interface PreviewPageProps {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ token?: string }>;
+  params: { id: string };
+  searchParams?: { token?: string };
 }
 
 export default async function CoursePreviewPage({ params, searchParams }: PreviewPageProps) {
-  const { id } = await params;
-  const { token } = await searchParams;
+  const { id } = params;
+  const token = searchParams?.token;
 
   if (!token) {
     return (

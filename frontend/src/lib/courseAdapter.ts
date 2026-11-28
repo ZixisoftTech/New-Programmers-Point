@@ -1,4 +1,10 @@
 import { FullStackCoursePageData, fullStackCourseData } from '@/data/fullStackCourseData';
+import { SITE_URL } from './config';
+
+function isIndoreSpecificBatch(b: any): boolean {
+  const hay = `${b?.campus || ''} ${b?.location || ''} ${b?.name || ''}`.toLowerCase();
+  return hay.includes('indore') || hay.includes('bhawarkua') || hay.includes('vijay nagar');
+}
 
 export function adaptCourseData(courseDoc: any, cityPayload?: any): FullStackCoursePageData {
   if (!courseDoc) {
@@ -12,142 +18,121 @@ export function adaptCourseData(courseDoc: any, cityPayload?: any): FullStackCou
   const effectiveOffline = hasCity ? Boolean(cityPayload.effectiveOfflineAvailable) : true;
   const effectiveOnline = hasCity ? Boolean(cityPayload.effectiveOnlineAvailable) : true;
 
-  // Handle populated or raw batches (priority: mapping -> city -> course)
-  const rawBatchSource =
-    hasCity && Array.isArray(mapping.batchIds) && mapping.batchIds.length > 0 && (mapping.batchIds[0]?.name || mapping.batchIds[0]?.scheduleType)
-      ? mapping.batchIds
-      : hasCity && Array.isArray(city.localBatchIds) && city.localBatchIds.length > 0 && (city.localBatchIds[0]?.name || city.localBatchIds[0]?.scheduleType)
-      ? city.localBatchIds
-      : Array.isArray(courseDoc.batchIds) && courseDoc.batchIds.length > 0 && (courseDoc.batchIds[0]?.name || courseDoc.batchIds[0]?.scheduleType)
-      ? courseDoc.batchIds
-      : null;
-
-  let batches = rawBatchSource
-    ? rawBatchSource
-        .filter((b: any) => (effectiveOffline ? true : b.mode === 'online' || b.mode === 'hybrid'))
-        .map((b: any) => ({
-          campus: !effectiveOffline && hasCity ? `${city.name} Live Online Cohort` : b.campus || b.name || 'Campus',
-          type: !effectiveOffline ? 'Live Interactive Online' : b.scheduleType || b.type || 'Regular Weekday Track',
-          location: !effectiveOffline && hasCity ? `${city.name} (Online Live + Cloud Labs)` : b.location || b.campus || 'Live Online',
-          seatsStatus: b.fillingStatus || b.seatsStatus || 'Filling Fast',
-          seatsColor: b.fillingStatus === 'Available' ? 'green' : 'amber',
-          startDate: b.startDate
-            ? /^\d{4}-\d{2}-\d{2}/.test(String(b.startDate))
-              ? new Date(b.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-              : String(b.startDate)
-            : 'Upcoming Monday',
-          timing: b.timeSlot || b.timing || '08:30 AM – 10:30 AM',
-          tag: !effectiveOffline
-            ? 'Live Online'
-            : b.mode === 'hybrid'
-            ? 'Hybrid / Offline'
-            : b.mode === 'online'
-            ? 'Live Online'
-            : 'Classroom',
-          note: b.isEnrollmentOpen !== false ? 'Limited seats per batch for personal mentor attention' : 'Waitlist only',
-          reserveFee: '₹1,000 to hold seat',
-        }))
-    : courseDoc.batches && courseDoc.batches.length > 0 && !hasCity
-    ? courseDoc.batches
-    : fullStackCourseData.batches;
-
-  if (hasCity && !effectiveOffline) {
-    batches = batches.filter(
-      (b: any) =>
-        !String(b.campus).toLowerCase().includes('bhawarkua') &&
-        !String(b.campus).toLowerCase().includes('vijay nagar')
-    );
-    if (batches.length === 0) {
-      batches = [
-        {
-          campus: `${city.name} Morning Live Online`,
-          type: 'Live Interactive Online',
-          location: `Live Online for ${city.name} Learners`,
-          seatsStatus: 'Open Now',
-          seatsColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-          startDate: 'Upcoming Monday',
-          timing: '08:00 AM – 10:00 AM IST',
-          tag: 'Live Online',
-          note: 'Live 2-way interactive sessions + HD recordings',
-          reserveFee: '₹1,000 to hold seat',
-        },
-        {
-          campus: `${city.name} Evening Live Online`,
-          type: 'Live Interactive Online',
-          location: `Live Online for ${city.name} Learners`,
-          seatsStatus: 'Filling Fast',
-          seatsColor: 'text-brand-red bg-rose-50 border-rose-200',
-          startDate: 'Upcoming Monday',
-          timing: '07:30 PM – 09:30 PM IST',
-          tag: 'Live Online',
-          note: 'Evening schedule for college students & working pros',
-          reserveFee: '₹1,000 to hold seat',
-        },
-        {
-          campus: `${city.name} Weekend Live Online`,
-          type: 'Live Interactive Online',
-          location: `Live Online for ${city.name} Learners`,
-          seatsStatus: '4 Seats Left',
-          seatsColor: 'text-amber-700 bg-amber-50 border-amber-200',
-          startDate: 'Upcoming Saturday',
-          timing: '10:00 AM – 01:30 PM IST',
-          tag: 'Live Online',
-          note: 'Full weekend mentorship + cloud lab sandbox access',
-          reserveFee: '₹1,000 to hold seat',
-        },
-      ];
+  // Priority for genuine batches: mapping.batchIds -> city.localBatchIds -> courseDoc.batchIds (only if matching this city or genuine online cohort)
+  let rawBatchSource: any[] = [];
+  if (
+    hasCity &&
+    Array.isArray(mapping.batchIds) &&
+    mapping.batchIds.length > 0 &&
+    (mapping.batchIds[0]?.name || mapping.batchIds[0]?.scheduleType || mapping.batchIds[0]?.timing)
+  ) {
+    rawBatchSource = mapping.batchIds;
+  } else if (
+    hasCity &&
+    Array.isArray(city.localBatchIds) &&
+    city.localBatchIds.length > 0 &&
+    (city.localBatchIds[0]?.name || city.localBatchIds[0]?.scheduleType || city.localBatchIds[0]?.timing)
+  ) {
+    rawBatchSource = city.localBatchIds;
+  } else if (
+    Array.isArray(courseDoc.batchIds) &&
+    courseDoc.batchIds.length > 0 &&
+    (courseDoc.batchIds[0]?.name || courseDoc.batchIds[0]?.scheduleType || courseDoc.batchIds[0]?.timing)
+  ) {
+    if (!hasCity || city.slug === 'indore') {
+      rawBatchSource = courseDoc.batchIds;
+    } else if (effectiveOnline) {
+      // Never reuse Indore classroom batches for other cities; only keep truly online non-Indore cohorts
+      rawBatchSource = courseDoc.batchIds.filter(
+        (b: any) => b.mode === 'online' && !isIndoreSpecificBatch(b)
+      );
     }
-  } else if (hasCity && effectiveOffline && city.slug !== 'indore' && cityCentres.length > 0) {
-    batches = batches.map((b: any, i: number) => ({
-      ...b,
-      campus:
-        b.campus?.toLowerCase().includes('bhawarkua') || b.campus?.toLowerCase().includes('vijay nagar')
-          ? cityCentres[i % cityCentres.length].name
-          : b.campus,
-      location:
-        b.location?.toLowerCase().includes('indore') || b.location?.toLowerCase().includes('bhawarkua')
-          ? cityCentres[i % cityCentres.length].addressLine
-          : b.location,
-    }));
   }
 
-  // Handle populated trainer (priority: mapping -> city -> course)
+  const batches = rawBatchSource
+    .filter((b: any) => b && (!hasCity || effectiveOffline ? true : b.mode === 'online' || b.mode === 'hybrid'))
+    .filter((b: any) => (!hasCity || effectiveOffline ? true : !isIndoreSpecificBatch(b)))
+    .map((b: any) => {
+      const startDate = b.startDate
+        ? /^\d{4}-\d{2}-\d{2}/.test(String(b.startDate))
+          ? new Date(b.startDate).toLocaleDateString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
+          : String(b.startDate)
+        : '';
+
+      return {
+        campus: b.campus || b.name || (effectiveOffline ? city?.name || 'Campus' : 'Live Online Cohort'),
+        type: b.scheduleType || b.type || (effectiveOffline ? 'Classroom / Hybrid' : 'Live Online'),
+        location:
+          b.location ||
+          b.campus ||
+          (effectiveOffline && city ? city.name : 'Live Interactive Online'),
+        seatsStatus: b.fillingStatus || b.seatsStatus || '',
+        seatsColor:
+          b.seatsColor ||
+          (b.fillingStatus === 'Available'
+            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+            : 'text-amber-700 bg-amber-50 border-amber-200'),
+        startDate,
+        timing: b.timeSlot || b.timing || '',
+        tag: !effectiveOffline
+          ? 'Live Online'
+          : b.mode === 'hybrid'
+            ? 'Hybrid / Offline'
+            : b.mode === 'online'
+              ? 'Live Online'
+              : 'Classroom',
+        note: b.note || '',
+        reserveFee: b.reserveFee || '',
+      };
+    });
+
+  // Handle populated trainer (priority: mapping -> city -> course). Never fabricate experience, counts, or ratings.
   const leadTrainer =
     hasCity && Array.isArray(mapping.localTrainerIds) && mapping.localTrainerIds.length > 0 && mapping.localTrainerIds[0]?.name
       ? mapping.localTrainerIds[0]
       : hasCity && Array.isArray(city.localTrainerIds) && city.localTrainerIds.length > 0 && city.localTrainerIds[0]?.name
-      ? city.localTrainerIds[0]
-      : Array.isArray(courseDoc.trainerIds) && courseDoc.trainerIds.length > 0
-      ? courseDoc.trainerIds[0]
-      : null;
+        ? city.localTrainerIds[0]
+        : Array.isArray(courseDoc.trainerIds) && courseDoc.trainerIds.length > 0 && courseDoc.trainerIds[0]?.name
+          ? courseDoc.trainerIds[0]
+          : null;
 
-  const trainer = leadTrainer && leadTrainer.name
-    ? {
-        name: leadTrainer.name,
-        role: leadTrainer.role || 'Principal Full Stack Architect',
-        experience: leadTrainer.experience || '12+ Years Experience',
-        badge: leadTrainer.isLeadTrainer ? 'Lead Technical Mentor' : 'Corporate Trainer',
-        quote: leadTrainer.bio || fullStackCourseData.trainer.quote,
-        stats: [
-          { value: `${leadTrainer.experience || '12+'}`, label: 'Industry Exp' },
-          { value: `${leadTrainer.studentsTrained || '10,000'}+`, label: 'Engineers Mentored' },
-          { value: `${leadTrainer.rating || '4.95'} / 5`, label: 'Student Rating' },
-        ],
-        image: leadTrainer.photo || fullStackCourseData.trainer.image,
-      }
-    : courseDoc.trainer && courseDoc.trainer.name
-    ? courseDoc.trainer
-    : fullStackCourseData.trainer;
+  let trainer = null;
+  if (leadTrainer && leadTrainer.name) {
+    const derivedStats =
+      Array.isArray(leadTrainer.stats) && leadTrainer.stats.length > 0
+        ? leadTrainer.stats.filter((s: any) => s?.value && s?.label)
+        : [
+            ...(leadTrainer.experience ? [{ value: String(leadTrainer.experience), label: 'Industry Experience' }] : []),
+            ...(leadTrainer.studentsTrained ? [{ value: `${leadTrainer.studentsTrained}+`, label: 'Learners Mentored' }] : []),
+            ...(leadTrainer.rating ? [{ value: `${leadTrainer.rating} / 5`, label: 'Student Rating' }] : []),
+          ];
 
-  // Handle reviews (priority: mapping.localReviewIds -> city.localReviewIds -> course.reviewIds)
+    trainer = {
+      name: leadTrainer.name,
+      role: leadTrainer.role || 'Technical Mentor',
+      experience: leadTrainer.experience || '',
+      badge: leadTrainer.badge || (leadTrainer.isLeadTrainer ? 'Lead Technical Mentor' : 'Trainer'),
+      quote: leadTrainer.bio || leadTrainer.quote || '',
+      stats: derivedStats,
+      image: leadTrainer.photo || leadTrainer.image || '/images/trainer-lead.png',
+    };
+  } else if (courseDoc.trainer && courseDoc.trainer.name) {
+    trainer = courseDoc.trainer;
+  }
+
+  // Handle reviews (priority: mapping -> city -> course). Return [] when unavailable instead of fabricating.
   const reviewSource =
     hasCity && Array.isArray(mapping.localReviewIds) && mapping.localReviewIds.length > 0 && mapping.localReviewIds[0]?.quote
       ? mapping.localReviewIds
       : hasCity && Array.isArray(city.localReviewIds) && city.localReviewIds.length > 0 && city.localReviewIds[0]?.quote
-      ? city.localReviewIds
-      : Array.isArray(courseDoc.reviewIds) && courseDoc.reviewIds.length > 0 && courseDoc.reviewIds[0]?.quote
-      ? courseDoc.reviewIds
-      : null;
+        ? city.localReviewIds
+        : Array.isArray(courseDoc.reviewIds) && courseDoc.reviewIds.length > 0 && courseDoc.reviewIds[0]?.quote
+          ? courseDoc.reviewIds
+          : null;
 
   const reviews = reviewSource
     ? reviewSource.map((r: any) => ({
@@ -158,8 +143,8 @@ export function adaptCourseData(courseDoc: any, cityPayload?: any): FullStackCou
         rating: r.rating || 5,
       }))
     : courseDoc.reviews && courseDoc.reviews.length > 0
-    ? courseDoc.reviews
-    : fullStackCourseData.reviews;
+      ? courseDoc.reviews
+      : [];
 
   // Handle hiring partners from populated companyIds
   const populatedPartners = Array.isArray(courseDoc.companyIds) && courseDoc.companyIds.length > 0 && (courseDoc.companyIds[0]?.companyName || courseDoc.companyIds[0]?.name)
@@ -271,8 +256,8 @@ export function adaptCourseData(courseDoc: any, cityPayload?: any): FullStackCou
       ? mapping.seo?.metaDescription || mapping.localIntroduction || courseDoc.seo?.metaDescription || fullStackCourseData.metaDescription
       : courseDoc.seo?.metaDescription || fullStackCourseData.metaDescription,
     canonicalUrl: hasCity
-      ? mapping.seo?.canonicalUrl || `https://programmerspoint.in/${city.slug}/${courseDoc.slug}`
-      : courseDoc.seo?.canonicalUrl || `https://programmerspoint.in/courses/${courseDoc.slug}`,
+      ? mapping.seo?.canonicalUrl || `${SITE_URL}/${city.slug}/${courseDoc.slug}`
+      : courseDoc.seo?.canonicalUrl || `${SITE_URL}/courses/${courseDoc.slug}`,
     syllabusPdfUrl: courseDoc.syllabusPdfUrl || courseDoc.hero?.brochurePdfUrl || fullStackCourseData.syllabusPdfUrl || '/downloads/full-stack-web-development-syllabus.pdf',
     availableCities: courseDoc.availableCities || [],
     relatedCourses: hasCity ? cityPayload?.otherCoursesInCity || [] : courseDoc.relatedCourses || [],

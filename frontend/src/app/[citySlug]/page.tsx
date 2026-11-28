@@ -2,19 +2,20 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchCityLandingBySlug, fetchPublicCities } from '@/lib/api';
+import { SITE_URL } from '@/lib/config';
 import { isReservedCitySlug, normalizeSlug } from '@/lib/reservedSlugs';
 import CityLandingTemplate from '@/components/city/CityLandingTemplate';
 
 interface CityPageProps {
-  params: Promise<{
+  params: {
     citySlug: string;
-  }>;
-  searchParams?: Promise<{
+  };
+  searchParams?: {
     token?: string;
-  }>;
+  };
 }
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export async function generateStaticParams() {
   const cities = await fetchPublicCities();
@@ -24,8 +25,8 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params, searchParams }: CityPageProps): Promise<Metadata> {
-  const { citySlug } = await params;
-  const sp = searchParams ? await searchParams : {};
+  const { citySlug } = params;
+  const sp = searchParams || {};
   const normalized = normalizeSlug(citySlug);
 
   if (!normalized || isReservedCitySlug(normalized)) {
@@ -37,14 +38,18 @@ export async function generateMetadata({ params, searchParams }: CityPageProps):
     return { title: 'Location Not Found' };
   }
 
-  const { city } = payload;
+  const { city, seoEligibility } = payload;
   const title = city.seo?.metaTitle || `IT Training & Software Courses in ${city.name} | Programmers Point`;
   const description =
     city.seo?.metaDescription ||
     city.introduction ||
     `Explore industry-aligned IT courses in ${city.name}, ${city.state} at Programmers Point.`;
-  const canonical = city.seo?.canonicalUrl || `https://programmerspoint.in/${city.slug}`;
-  const isIndexable = city.status === 'published' && city.seo?.indexingState === 'published_index';
+  const canonical = city.seo?.canonicalUrl || seoEligibility?.canonicalUrl || `${SITE_URL}/${city.slug}`;
+  const isIndexable = Boolean(
+    seoEligibility
+      ? seoEligibility.canIndex
+      : city.status === 'published' && city.seo?.indexingState === 'published_index'
+  );
 
   return {
     title,
@@ -66,8 +71,8 @@ export async function generateMetadata({ params, searchParams }: CityPageProps):
 }
 
 export default async function CityLandingPage({ params, searchParams }: CityPageProps) {
-  const { citySlug } = await params;
-  const sp = searchParams ? await searchParams : {};
+  const { citySlug } = params;
+  const sp = searchParams || {};
   const normalized = normalizeSlug(citySlug);
 
   if (!normalized || isReservedCitySlug(normalized)) {
@@ -86,8 +91,8 @@ export default async function CityLandingPage({ params, searchParams }: CityPage
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://programmerspoint.in' },
-      { '@type': 'ListItem', position: 2, name: city.name, item: `https://programmerspoint.in/${city.slug}` },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: city.name, item: `${SITE_URL}/${city.slug}` },
     ],
   };
 
@@ -97,7 +102,7 @@ export default async function CityLandingPage({ params, searchParams }: CityPage
         '@context': 'https://schema.org',
         '@type': 'LocalBusiness',
         name: `Programmers Point — ${centre.name}`,
-        url: `https://programmerspoint.in/${city.slug}`,
+        url: `${SITE_URL}/${city.slug}`,
         telephone: centre.phone || '+91-9340785115',
         address: {
           '@type': 'PostalAddress',

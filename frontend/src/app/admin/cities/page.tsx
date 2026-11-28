@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { isReservedCitySlug, normalizeSlug } from '@/lib/reservedSlugs';
+import { apiUrl, SITE_URL } from '@/lib/config';
 
 interface CentreItem {
   _id: string;
@@ -142,10 +143,10 @@ export default function AdminCitiesPage() {
     try {
       setLoading(true);
       const [cRes, tRes, rRes, bRes] = await Promise.all([
-        fetch('http://localhost:5001/api/v1/admin/cities', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-        fetch('http://localhost:5001/api/v1/admin/trainers', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-        fetch('http://localhost:5001/api/v1/admin/reviews', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-        fetch('http://localhost:5001/api/v1/admin/batches', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+        fetch(apiUrl('/admin/cities'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+        fetch(apiUrl('/admin/trainers'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+        fetch(apiUrl('/admin/reviews'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+        fetch(apiUrl('/admin/batches'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
       ]);
       if (cRes.success) {
         setCities(cRes.data || []);
@@ -278,7 +279,7 @@ export default function AdminCitiesPage() {
           cityForm.seo.metaDescription ||
           `Join Programmers Point in ${cityForm.name}, ${cityForm.state} for job-oriented Full Stack, Python, Data Science & Cloud courses.`,
         h1: cityForm.seo.h1 || `IT Training & Software Courses in ${cityForm.name}`,
-        canonicalUrl: cityForm.seo.canonicalUrl || `https://programmerspoint.in/${cleanSlug}`,
+        canonicalUrl: cityForm.seo.canonicalUrl || `${SITE_URL}/${cleanSlug}`,
         indexingState: cityForm.seo.indexingState,
         keywords: cityForm.seo.keywordsText.split(',').map((s: string) => s.trim()).filter(Boolean),
       },
@@ -286,8 +287,8 @@ export default function AdminCitiesPage() {
 
     try {
       const url = editingCity
-        ? `http://localhost:5001/api/v1/admin/cities/${editingCity._id}`
-        : 'http://localhost:5001/api/v1/admin/cities';
+        ? apiUrl(`/admin/cities/${editingCity._id}`)
+        : apiUrl('/admin/cities');
       const method = editingCity ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -317,15 +318,16 @@ export default function AdminCitiesPage() {
     const token = getToken();
     if (!token) return;
     const nextStatus = city.status === 'published' ? 'draft' : 'published';
+    // Never auto-index based on character count; keep existing published_index if set, else default safely to published_noindex
     const nextIndexing =
       nextStatus === 'published'
-        ? city.introduction && city.introduction.trim().length >= 40
+        ? city.seo?.indexingState === 'published_index'
           ? 'published_index'
           : 'published_noindex'
         : 'draft';
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/cities/${city._id}`, {
+      const res = await fetch(apiUrl(`/admin/cities/${city._id}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -334,10 +336,51 @@ export default function AdminCitiesPage() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        setSuccess(`City "${city.name}" is now ${nextStatus}.`);
-        fetchAllData();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not update city status');
       }
+      setSuccess(`City "${city.name}" is now ${nextStatus} (${data.data?.seoEligibility?.effectiveIndexingState || nextIndexing}).`);
+      fetchAllData();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handlePreviewCity = async (cityId: string) => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(apiUrl(`/admin/cities/${cityId}/preview-token`), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success && data.previewUrl) {
+        window.open(data.previewUrl, '_blank');
+      } else {
+        setError(data.message || 'Could not generate preview link');
+      }
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleArchiveCity = async (city: CityItem) => {
+    if (!confirm(`Archive "${city.name}" and mark its course-city mappings as archived (noindex)?`)) return;
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(apiUrl(`/admin/cities/${city._id}/archive`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not archive city');
+      }
+      setSuccess(data.message || `Archived city "${city.name}".`);
+      fetchAllData();
     } catch (err: any) {
       setError(err.message);
     }
@@ -348,7 +391,7 @@ export default function AdminCitiesPage() {
     const token = getToken();
     if (!token) return;
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/cities/${city._id}`, {
+      const res = await fetch(apiUrl(`/admin/cities/${city._id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -423,8 +466,8 @@ export default function AdminCitiesPage() {
       };
 
       const url = editingCentreId
-        ? `http://localhost:5001/api/v1/admin/centres/${editingCentreId}`
-        : 'http://localhost:5001/api/v1/admin/centres';
+        ? apiUrl(`/admin/centres/${editingCentreId}`)
+        : apiUrl('/admin/centres');
       const method = editingCentreId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -463,7 +506,7 @@ export default function AdminCitiesPage() {
     const token = getToken();
     if (!token) return;
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/centres/${centreId}`, {
+      const res = await fetch(apiUrl(`/admin/centres/${centreId}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -603,11 +646,18 @@ export default function AdminCitiesPage() {
                         {city.status}
                       </span>
                       <div className="text-[10px] font-mono text-slate-500">
-                        SEO: {city.seo?.indexingState || 'draft'}
+                        SEO: {(city as any).seoEligibility?.effectiveIndexingState || city.seo?.indexingState || 'draft'} ({(city as any).seoEligibility?.completenessScore ?? 0}%)
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handlePreviewCity(city._id)}
+                          className="p-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg"
+                          title="Scoped Preview City Page"
+                        >
+                          <span className="material-symbols-outlined text-base">visibility</span>
+                        </button>
                         {city.status === 'published' && (
                           <Link
                             href={`/${city.slug}`}
@@ -634,6 +684,15 @@ export default function AdminCitiesPage() {
                         >
                           <span className="material-symbols-outlined text-base">edit</span>
                         </button>
+                        {city.status !== 'archived' && (
+                          <button
+                            onClick={() => handleArchiveCity(city)}
+                            className="p-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg"
+                            title="Archive City"
+                          >
+                            <span className="material-symbols-outlined text-base">archive</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => handleDeleteCity(city)}
                           className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg"
@@ -1019,7 +1078,7 @@ export default function AdminCitiesPage() {
                           seo: { ...prev.seo, canonicalUrl: e.target.value },
                         }))
                       }
-                      placeholder={`https://programmerspoint.in/${cityForm.slug || 'city'}`}
+                      placeholder={`${SITE_URL}/${cityForm.slug || 'city'}`}
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded text-xs font-mono"
                     />
                   </div>

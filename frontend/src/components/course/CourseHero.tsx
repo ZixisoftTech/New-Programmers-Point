@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CourseHeroData, CityContextData } from '@/data/fullStackCourseData';
+import { apiUrl } from '@/lib/config';
 
 interface CourseHeroProps {
   hero: CourseHeroData;
@@ -84,7 +85,7 @@ export default function CourseHero({
         intention: enquiryType.toLowerCase().includes('fees') ? 'fees' : 'demo',
       };
 
-      const res = await fetch('http://localhost:5001/api/v1/enquiries', {
+      const res = await fetch(apiUrl('/enquiries'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

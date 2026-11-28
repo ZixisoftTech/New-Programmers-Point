@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { apiUrl } from '@/lib/config';
 
 interface ReviewItem {
   _id: string;
@@ -47,7 +48,7 @@ export default function AdminReviewsPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('http://localhost:5001/api/v1/admin/reviews', {
+      const res = await fetch(apiUrl('/admin/reviews'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -67,7 +68,7 @@ export default function AdminReviewsPage() {
     const token = localStorage.getItem('pp_admin_token');
     if (!token) return;
     try {
-      const res = await fetch('http://localhost:5001/api/v1/admin/courses', {
+      const res = await fetch(apiUrl('/admin/courses'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -147,8 +148,8 @@ export default function AdminReviewsPage() {
 
     try {
       const url = editingReview
-        ? `http://localhost:5001/api/v1/admin/reviews/${editingReview._id}`
-        : 'http://localhost:5001/api/v1/admin/reviews';
+        ? apiUrl(`/admin/reviews/${editingReview._id}`)
+        : apiUrl('/admin/reviews');
       const method = editingReview ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -182,7 +183,7 @@ export default function AdminReviewsPage() {
     if (!token) return;
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/reviews/${id}`, {
+      const res = await fetch(apiUrl(`/admin/reviews/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -205,7 +206,7 @@ export default function AdminReviewsPage() {
 
     const newStatus = rev.status === 'active' ? 'inactive' : 'active';
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/reviews/${rev._id}`, {
+      const res = await fetch(apiUrl(`/admin/reviews/${rev._id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

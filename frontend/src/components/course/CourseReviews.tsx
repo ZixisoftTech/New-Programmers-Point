@@ -8,6 +8,14 @@ interface CourseReviewsProps {
 }
 
 export default function CourseReviews({ reviews }: CourseReviewsProps) {
+  if (!reviews || reviews.length === 0) {
+    return null;
+  }
+
+  const avgRating = (
+    reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviews.length
+  ).toFixed(1);
+
   return (
     <section id="reviews" className="w-full py-6 sm:py-8 lg:py-10 bg-surface-white border-b border-subtle">
       <div className="max-w-[1440px] mx-auto px-space-md sm:px-space-lg lg:px-space-xl space-y-4 sm:space-y-5">
@@ -21,8 +29,7 @@ export default function CourseReviews({ reviews }: CourseReviewsProps) {
               What Our Graduates Say About Us
             </h2>
             <p className="text-xs sm:text-sm text-on-surface-variant leading-normal">
-              Real feedback from graduates who transformed their careers through our practical, mentor-driven training
-              program in Indore.
+              Real feedback from graduates who transformed their careers through our practical, mentor-driven training programs.
             </p>
           </div>
 
@@ -30,7 +37,7 @@ export default function CourseReviews({ reviews }: CourseReviewsProps) {
             <span className="flex text-amber-500">
               {'★'.repeat(5)}
             </span>
-            <span>4.9 / 5 on Google Reviews</span>
+            <span>{avgRating} / 5 Verified Reviews ({reviews.length})</span>
           </div>
         </div>
 

@@ -21,9 +21,9 @@ import {
 } from 'lucide-react';
 
 interface CoursePageProps {
-  params: Promise<{
+  params: {
     slug: string;
-  }>;
+  };
 }
 
 export const revalidate = 60;
@@ -43,7 +43,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const { slug } = params;
 
   // Try dynamic course from CMS first
   const dynamicDoc = await fetchDynamicCourseBySlug(slug);

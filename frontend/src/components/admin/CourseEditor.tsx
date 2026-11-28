@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import CourseLocationsTab from './CourseLocationsTab';
 import { slugify } from '@/utils/slugify';
+import { apiUrl } from '@/lib/config';
 
 interface CourseEditorProps {
   courseId?: string; // If omitted, creating a new course
@@ -53,7 +54,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
         reader.readAsDataURL(file);
       });
 
-      const res = await fetch('http://localhost:5001/api/v1/admin/upload', {
+      const res = await fetch(apiUrl('/admin/upload'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -97,7 +98,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
         reader.readAsDataURL(file);
       });
 
-      const res = await fetch('http://localhost:5001/api/v1/admin/upload', {
+      const res = await fetch(apiUrl('/admin/upload'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -140,7 +141,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
         reader.readAsDataURL(file);
       });
 
-      const res = await fetch('http://localhost:5001/api/v1/admin/upload', {
+      const res = await fetch(apiUrl('/admin/upload'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -537,12 +538,12 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
 
         // Fetch global collections
         const [catRes, techRes, trainRes, batchRes, revRes, partRes] = await Promise.all([
-          fetch('http://localhost:5001/api/v1/admin/categories', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/technologies', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/trainers', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/batches', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/reviews', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-          fetch('http://localhost:5001/api/v1/admin/partners', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+          fetch(apiUrl('/admin/categories'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+          fetch(apiUrl('/admin/technologies'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+          fetch(apiUrl('/admin/trainers'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+          fetch(apiUrl('/admin/batches'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+          fetch(apiUrl('/admin/reviews'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+          fetch(apiUrl('/admin/partners'), { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
         ]);
 
         if (catRes.success) setGlobalCategories(catRes.data || []);
@@ -554,7 +555,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
 
         // Fetch course if courseId
         if (courseId) {
-          const courseRes = await fetch(`http://localhost:5001/api/v1/admin/courses/${courseId}`, {
+          const courseRes = await fetch(apiUrl(`/admin/courses/${courseId}`), {
             headers: { Authorization: `Bearer ${token}` },
           }).then((r) => r.json());
 
@@ -616,7 +617,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
 
     try {
       setIsCreatingTech(true);
-      const res = await fetch('http://localhost:5001/api/v1/admin/technologies', {
+      const res = await fetch(apiUrl('/admin/technologies'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -673,8 +674,8 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
 
     try {
       const url = courseId
-        ? `http://localhost:5001/api/v1/admin/courses/${courseId}`
-        : 'http://localhost:5001/api/v1/admin/courses';
+        ? apiUrl(`/admin/courses/${courseId}`)
+        : apiUrl('/admin/courses');
 
       const method = courseId ? 'PUT' : 'POST';
 
@@ -720,7 +721,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
     }
 
     try {
-      const res = await fetch(`http://localhost:5001/api/v1/admin/courses/${courseId}/preview-token`, {
+      const res = await fetch(apiUrl(`/admin/courses/${courseId}/preview-token`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
