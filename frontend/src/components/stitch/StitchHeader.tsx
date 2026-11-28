@@ -95,29 +95,29 @@ export default function StitchHeader() {
                 {coursesDropdownOpen && (
                   <div className="absolute top-full left-0 mt-1 w-72 bg-surface-white rounded-xl shadow-xl border border-subtle py-2 z-50 animate-fade-in">
                     <div className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                      Master Tracks
+                      Master Tracks &amp; Locations
                     </div>
-                    <a
-                      href="#popular-courses"
+                    <Link
+                      href="/courses"
                       className="block px-4 py-2 text-sm text-on-surface hover:bg-surface-container hover:text-primary transition-colors font-medium"
                       onClick={() => setCoursesDropdownOpen(false)}
                     >
-                      Master Program Courses in Indore
-                    </a>
-                    <a
-                      href="#popular-courses"
+                      All Career Programs
+                    </Link>
+                    <Link
+                      href="/courses/full-stack-web-development-master-program"
                       className="block px-4 py-2 text-sm text-on-surface hover:bg-surface-container hover:text-primary transition-colors font-medium"
                       onClick={() => setCoursesDropdownOpen(false)}
                     >
-                      Online &amp; Emerging Tech Tracks
-                    </a>
-                    <a
-                      href="#popular-courses"
+                      Full Stack Web Development Master
+                    </Link>
+                    <Link
+                      href="/indore"
                       className="block px-4 py-2 text-sm text-on-surface hover:bg-surface-container hover:text-primary transition-colors font-medium"
                       onClick={() => setCoursesDropdownOpen(false)}
                     >
-                      Job-Oriented Placement Programs
-                    </a>
+                      Courses in Indore (Campuses)
+                    </Link>
                   </div>
                 )}
               </div>

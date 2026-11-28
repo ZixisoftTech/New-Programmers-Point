@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import CourseLocationsTab from './CourseLocationsTab';
 import { slugify } from '@/utils/slugify';
 
 interface CourseEditorProps {
@@ -749,6 +750,7 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
     { title: '14. FAQs', icon: 'help' },
     { title: '15. SEO & Meta', icon: 'search' },
     { title: '16. Publish & Conversion CTA', icon: 'publish' },
+    { title: '17. Locations & Availability', icon: 'location_on' },
   ];
 
   if (loading) {
@@ -3689,6 +3691,19 @@ export default function CourseEditor({ courseId }: CourseEditorProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ==================== TAB 16: LOCATIONS & MULTI-CITY AVAILABILITY ==================== */}
+      {activeTab === 16 && (
+        <CourseLocationsTab
+          courseId={courseId}
+          courseName={formData.name || 'Course'}
+          courseSlug={formData.slug || 'course'}
+          globalBatches={globalBatches}
+          globalTrainers={globalTrainers}
+          globalReviews={globalReviews}
+          onSaveDraftFirst={() => handleSave('draft')}
+        />
       )}
 
       {/* ==================== GLOBAL BOTTOM NEXT / PREVIOUS NAVIGATION (Request 2) ==================== */}

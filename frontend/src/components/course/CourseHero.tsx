@@ -1,18 +1,38 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CourseHeroData } from '@/data/fullStackCourseData';
+import { CourseHeroData, CityContextData } from '@/data/fullStackCourseData';
 
 interface CourseHeroProps {
   hero: CourseHeroData;
+  courseName?: string;
+  courseId?: string;
+  cityContext?: CityContextData;
   onOpenEnquiryModal: (context?: string, extra?: any) => void;
 }
 
-export default function CourseHero({ hero, onOpenEnquiryModal }: CourseHeroProps) {
+export default function CourseHero({
+  hero,
+  courseName = 'Full Stack Web Development Master Program',
+  courseId,
+  cityContext,
+  onOpenEnquiryModal,
+}: CourseHeroProps) {
+  const hasCity = Boolean(cityContext);
+  const effectiveOffline = hasCity ? Boolean(cityContext?.offlineAvailable) : true;
+  const effectiveOnline = hasCity ? Boolean(cityContext?.onlineAvailable) : true;
+  const centres = cityContext?.centres || [];
+
+  const defaultMode = hasCity
+    ? effectiveOffline && centres.length > 0
+      ? `${cityContext?.cityName} - ${centres[0].name}`
+      : 'Live Online Hybrid'
+    : 'Indore - Bhawarkua';
+
   // Lead Form State
   const [fullName, setFullName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
-  const [learningMode, setLearningMode] = useState('Indore - Bhawarkua');
+  const [learningMode, setLearningMode] = useState(defaultMode);
   const [enquiryType, setEnquiryType] = useState('Free Demo Session');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -41,16 +61,26 @@ export default function CourseHero({ hero, onOpenEnquiryModal }: CourseHeroProps
     setIsSubmitting(true);
 
     try {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : 'Course Detail Page';
+      const selectedCentre = centres.find((c: any) => learningMode.includes(c.name));
+      const modeVal = learningMode.toLowerCase().includes('online')
+        ? 'online'
+        : learningMode.toLowerCase().includes('hybrid')
+        ? 'hybrid'
+        : 'classroom';
+
       const payload = {
         fullName: fullName.trim(),
         mobile: cleanMobile,
-        course: 'Full Stack Web Development Master Program',
-        landingPage: typeof window !== 'undefined' ? window.location.href : 'Course Detail Page',
-        learningMode: learningMode.toLowerCase().includes('online')
-          ? 'online'
-          : learningMode.toLowerCase().includes('hybrid')
-          ? 'hybrid'
-          : 'classroom',
+        course: courseName,
+        courseId: courseId || cityContext?.courseId || undefined,
+        cityId: cityContext?.cityId || undefined,
+        courseCityMappingId: cityContext?.courseCityMappingId || undefined,
+        trainingCentreId: selectedCentre?._id || (centres.length > 0 && modeVal !== 'online' ? centres[0]._id : undefined),
+        deliveryMode: modeVal,
+        sourceUrl: currentPath,
+        landingPage: typeof window !== 'undefined' ? window.location.href : currentPath,
+        learningMode: modeVal,
         intention: enquiryType.toLowerCase().includes('fees') ? 'fees' : 'demo',
       };
 
@@ -208,7 +238,7 @@ export default function CourseHero({ hero, onOpenEnquiryModal }: CourseHeroProps
                 onClick={() => onOpenEnquiryModal('Free Demo Session Pass')}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-red text-white hover:bg-brand-red/90 transition-all shadow-sm hover:shadow-md transform active:scale-[0.98]"
               >
-                Book Free Demo Session
+                {cityContext?.ctaText || 'Book Free Demo Session'}
                 <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
               </button>
 
@@ -283,7 +313,7 @@ export default function CourseHero({ hero, onOpenEnquiryModal }: CourseHeroProps
                     Selected Flagship Program
                   </label>
                   <div className="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-subtle text-primary font-bold text-xs truncate">
-                    Full Stack Web Development Master Program (AI Integrated)
+                    {cityContext ? `${courseName} (${cityContext.cityName})` : courseName}
                   </div>
                 </div>
 
@@ -339,9 +369,23 @@ export default function CourseHero({ hero, onOpenEnquiryModal }: CourseHeroProps
                       onChange={(e) => setLearningMode(e.target.value)}
                       className="w-full px-2 py-1.5 rounded-lg bg-surface-white border border-subtle text-xs text-on-surface outline-hidden focus:border-primary"
                     >
-                      <option value="Indore - Bhawarkua">Indore - Bhawarkua</option>
-                      <option value="Indore - Vijay Nagar">Indore - Vijay Nagar</option>
-                      <option value="Live Online Hybrid">Live Online Hybrid</option>
+                      {hasCity ? (
+                        <>
+                          {effectiveOffline &&
+                            centres.map((c: any) => (
+                              <option key={c._id || c.name} value={`${cityContext?.cityName} - ${c.name}`}>
+                                {cityContext?.cityName} - {c.name}
+                              </option>
+                            ))}
+                          {effectiveOnline && <option value="Live Online Hybrid">Live Interactive Online</option>}
+                        </>
+                      ) : (
+                        <>
+                          <option value="Indore - Bhawarkua">Indore - Bhawarkua</option>
+                          <option value="Indore - Vijay Nagar">Indore - Vijay Nagar</option>
+                          <option value="Live Online Hybrid">Live Online Hybrid</option>
+                        </>
+                      )}
                     </select>
                   </div>
 

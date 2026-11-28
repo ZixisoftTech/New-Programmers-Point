@@ -1,6 +1,12 @@
+import mongoose from 'mongoose';
 import { Enquiry, IEnquiry } from '../models/Enquiry.js';
 import { CreateEnquiryInput } from '../validations/enquiryValidation.js';
 import { sendLeadNotificationEmail } from './emailService.js';
+
+function toValidObjectId(id?: string): mongoose.Types.ObjectId | undefined {
+  if (!id || !mongoose.Types.ObjectId.isValid(id)) return undefined;
+  return new mongoose.Types.ObjectId(id);
+}
 
 export const generateLeadId = async (): Promise<string> => {
   const currentYear = new Date().getFullYear();
@@ -58,7 +64,13 @@ export const createEnquiryRecord = async (
     intention: input.intention,
     learningMode: input.learningMode,
     graduationYear: input.graduationYear || undefined,
-    landingPage: input.landingPage || undefined,
+    landingPage: input.landingPage || input.sourceUrl || undefined,
+    sourceUrl: input.sourceUrl || input.landingPage || undefined,
+    courseId: toValidObjectId(input.courseId),
+    cityId: toValidObjectId(input.cityId),
+    courseCityMappingId: toValidObjectId(input.courseCityMappingId),
+    trainingCentreId: toValidObjectId(input.trainingCentreId),
+    deliveryMode: input.deliveryMode || input.learningMode || undefined,
     utmSource: input.utmSource || undefined,
     utmMedium: input.utmMedium || undefined,
     utmCampaign: input.utmCampaign || undefined,

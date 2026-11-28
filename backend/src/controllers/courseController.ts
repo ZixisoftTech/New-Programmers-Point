@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { Course } from '../models/Course.js';
+import { CourseCityMapping } from '../models/CourseCityMapping.js';
+import { Blog } from '../models/Blog.js';
 import { ENV } from '../config/env.js';
 
 export const handleGetCourses = async (
@@ -104,9 +106,47 @@ export const handleGetCourseBySlug = async (
       return;
     }
 
+    const relatedFilter: Record<string, any> = {
+      _id: { $ne: course._id },
+      status: { $in: ['published', 'active'] },
+    };
+
+    const [cityMappings, relatedCourses, relatedBlogs] = await Promise.all([
+      CourseCityMapping.find({ courseId: course._id, status: 'published' })
+        .populate('cityId', 'name slug state offlineAvailable onlineAvailable status')
+        .lean(),
+      Course.find(relatedFilter)
+        .select('name slug duration tagline')
+        .sort({ displayOrder: 1 })
+        .limit(4)
+        .lean(),
+      Blog.find({ status: 'published' })
+        .select('title slug excerpt readTime category')
+        .sort({ publishedAt: -1 })
+        .limit(3)
+        .lean(),
+    ]);
+
+    const availableCities = cityMappings
+      .filter((m: any) => m.cityId && m.cityId.status === 'published')
+      .map((m: any) => ({
+        cityId: m.cityId._id,
+        name: m.cityId.name,
+        slug: m.cityId.slug,
+        state: m.cityId.state,
+        deliveryMode: m.deliveryMode,
+        offlineAvailable: Boolean(m.offlineAvailable && m.cityId.offlineAvailable),
+        onlineAvailable: Boolean(m.onlineAvailable && m.cityId.onlineAvailable),
+      }));
+
     res.json({
       success: true,
-      data: course,
+      data: {
+        ...course,
+        availableCities,
+        relatedCourses,
+        relatedBlogs,
+      },
     });
   } catch (error) {
     next(error);

@@ -1,23 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 
 export default function StitchFooter() {
+  const [cities, setCities] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch('http://localhost:5001/api/v1/cities')
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) setCities(res.data);
+      })
+      .catch(() => {});
+  }, []);
+
   const topCourses = [
-    'Python Training in Indore',
-    'AWS Cloud Training',
-    'DevOps Engineering Training',
-    'Data Science & AI Training',
-    'Full Stack Developer Training',
-    'MERN Stack Training',
-    'Java Enterprise Training',
-    'Software Testing & QA',
-    'Power BI & BI Analytics',
-    'Cybersecurity Training',
-    'Azure Cloud Training',
-    'Generative AI Masterclass',
+    { label: 'Full Stack Web Development Master Program', href: '/courses/full-stack-web-development-master-program' },
+    { label: 'Full Stack MERN Development', href: '/courses/full-stack-mern-development' },
+    { label: 'Python Full Stack with AI & Data Science', href: '/courses/python-full-stack-with-data-science-ai' },
+    { label: 'Java Enterprise Full Stack Engineering', href: '/courses/java-full-stack-development' },
+    { label: 'Data Science & Machine Learning Master', href: '/courses/data-science-ai-machine-learning' },
+    { label: 'Cloud Computing & AWS Architect', href: '/courses/cloud-devops-aws-architect' },
+    { label: 'Software Testing & QA Automation', href: '/courses/software-testing-qa-automation' },
+    { label: 'All Career Programs', href: '/courses' },
   ];
 
   const topTutorials = [
@@ -85,23 +92,22 @@ export default function StitchFooter() {
               <ul className="space-y-1.5 text-text-muted">
                 {topCourses.map((c, i) => (
                   <li key={i}>
-                    <button
-                      type="button"
-                      onClick={() => openEnquiry(c)}
+                    <Link
+                      href={c.href}
                       className="hover:text-primary transition-colors text-left"
                     >
-                      - {c}
-                    </button>
+                      - {c.label}
+                    </Link>
                   </li>
                 ))}
               </ul>
               <div className="pt-2">
-                <a
-                  href="#popular-courses"
+                <Link
+                  href="/courses"
                   className="text-primary italic font-medium hover:underline inline-flex items-center gap-1 text-xs"
                 >
                   Explore More »
-                </a>
+                </Link>
               </div>
             </div>
 
@@ -215,6 +221,28 @@ export default function StitchFooter() {
               </div>
             </div>
           </div>
+
+          {/* Trust Marks & Training Locations */}
+          {cities.length > 0 && (
+            <div className="pt-3 border-t border-subtle flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold text-slate-700 mr-1">Training Locations:</span>
+              {cities.map((c: any) => (
+                <Link
+                  key={c.slug}
+                  href={`/${c.slug}`}
+                  className="px-2.5 py-0.5 rounded bg-slate-100 hover:bg-primary hover:text-white text-slate-700 font-semibold transition-colors"
+                >
+                  {c.name}
+                </Link>
+              ))}
+              <Link
+                href="/centers"
+                className="px-2.5 py-0.5 rounded bg-slate-100 hover:bg-primary hover:text-white text-slate-700 font-semibold transition-colors"
+              >
+                All Centers
+              </Link>
+            </div>
+          )}
 
           {/* Trust Marks & Accreditations */}
           <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-subtle text-xs text-text-muted gap-3">

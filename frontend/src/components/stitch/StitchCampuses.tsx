@@ -1,8 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 export default function StitchCampuses() {
+  const [cities, setCities] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch('http://localhost:5001/api/v1/cities')
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setCities(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const pillars = [
     {
       icon: 'description',
@@ -160,6 +173,37 @@ export default function StitchCampuses() {
               </div>
             </div>
           </div>
+
+          {/* Priority Training Locations & Cities (Crawlable Internal Links) */}
+          {cities.length > 0 && (
+            <div className="bg-surface-white p-4 rounded-xl border border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-primary block">
+                  Active Training Cities &amp; Hybrid Hubs
+                </span>
+                <p className="text-xs text-text-muted">
+                  Explore city-specific schedules, local centres, and live online programs.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {cities.map((c: any) => (
+                  <Link
+                    key={c.slug}
+                    href={`/${c.slug}`}
+                    className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-primary hover:text-white text-xs font-bold text-primary transition-colors"
+                  >
+                    {c.name} ({c.offlineAvailable ? 'Campus + Online' : 'Live Online'})
+                  </Link>
+                ))}
+                <Link
+                  href="/courses"
+                  className="px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary hover:text-white text-xs font-bold text-primary transition-colors"
+                >
+                  All Courses →
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>

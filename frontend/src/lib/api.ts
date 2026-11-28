@@ -78,6 +78,70 @@ export async function fetchDynamicCoursePreview(id: string, token: string): Prom
   }
 }
 
+export async function fetchPublicCities(): Promise<any[]> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/cities`, { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.data || [];
+  } catch (error) {
+    console.warn('Error fetching public cities:', error);
+    return [];
+  }
+}
+
+export async function fetchCityLandingBySlug(citySlug: string, token?: string): Promise<any | null> {
+  try {
+    const query = token ? `?token=${encodeURIComponent(token)}` : '';
+    const fetchOptions: RequestInit = token ? { cache: 'no-store' } : { next: { revalidate: 60 } };
+    const res = await fetch(`${API_BASE_URL}/cities/${encodeURIComponent(citySlug)}${query}`, fetchOptions);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.data || null;
+  } catch (error) {
+    console.warn(`Error fetching city landing [${citySlug}]:`, error);
+    return null;
+  }
+}
+
+export async function fetchCourseCityDetail(
+  citySlug: string,
+  courseSlug: string,
+  token?: string
+): Promise<any | null> {
+  try {
+    const query = token ? `?token=${encodeURIComponent(token)}` : '';
+    const fetchOptions: RequestInit = token ? { cache: 'no-store' } : { next: { revalidate: 60 } };
+    const res = await fetch(
+      `${API_BASE_URL}/cities/${encodeURIComponent(citySlug)}/courses/${encodeURIComponent(courseSlug)}${query}`,
+      fetchOptions
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.data || null;
+  } catch (error) {
+    console.warn(`Error fetching course-city [${citySlug}/${courseSlug}]:`, error);
+    return null;
+  }
+}
+
+export async function fetchSitemapData(): Promise<{
+  courses: { slug: string; updatedAt?: string }[];
+  cities: { slug: string; updatedAt?: string }[];
+  cityCourses: { citySlug: string; courseSlug: string; updatedAt?: string }[];
+  blogs: { slug: string; updatedAt?: string }[];
+} | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/seo/sitemap-data`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.data || null;
+  } catch (error) {
+    console.warn('Error fetching sitemap data:', error);
+    return null;
+  }
+}
+
 export async function fetchPlacements(): Promise<IPlacement[]> {
   try {
     const res = await fetch(`${API_BASE_URL}/placements`, { next: { revalidate: 60 } });

@@ -10,6 +10,12 @@ export interface IEnquiry extends Document {
   learningMode: 'classroom' | 'online' | 'hybrid';
   graduationYear?: string;
   landingPage?: string;
+  sourceUrl?: string;
+  courseId?: mongoose.Types.ObjectId;
+  cityId?: mongoose.Types.ObjectId;
+  courseCityMappingId?: mongoose.Types.ObjectId;
+  trainingCentreId?: mongoose.Types.ObjectId;
+  deliveryMode?: string;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -73,6 +79,33 @@ const EnquirySchema = new Schema<IEnquiry>(
       trim: true,
     },
     landingPage: {
+      type: String,
+      trim: true,
+    },
+    sourceUrl: {
+      type: String,
+      trim: true,
+    },
+    courseId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Course',
+      index: true,
+    },
+    cityId: {
+      type: Schema.Types.ObjectId,
+      ref: 'City',
+      index: true,
+    },
+    courseCityMappingId: {
+      type: Schema.Types.ObjectId,
+      ref: 'CourseCityMapping',
+      index: true,
+    },
+    trainingCentreId: {
+      type: Schema.Types.ObjectId,
+      ref: 'TrainingCentre',
+    },
+    deliveryMode: {
       type: String,
       trim: true,
     },

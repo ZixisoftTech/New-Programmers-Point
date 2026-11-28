@@ -165,10 +165,30 @@ export interface FinalCtaData {
   formButtonText?: string;
 }
 
+export interface CityContextData {
+  courseId?: string;
+  cityId: string;
+  cityName: string;
+  citySlug: string;
+  state: string;
+  courseCityMappingId: string;
+  offlineAvailable: boolean;
+  onlineAvailable: boolean;
+  deliveryMode: 'offline' | 'online' | 'hybrid';
+  centres: any[];
+  deliveryDetails?: string;
+  ctaText?: string;
+}
+
 export interface FullStackCoursePageData {
+  _id?: string;
   slug: string;
   name: string;
   syllabusPdfUrl?: string;
+  availableCities?: { cityId: string; name: string; slug: string; state: string; deliveryMode: string; offlineAvailable: boolean; onlineAvailable: boolean }[];
+  relatedCourses?: { name: string; slug: string; duration?: string; tagline?: string }[];
+  relatedBlogs?: { title: string; slug: string; excerpt?: string; readTime?: string; category?: string }[];
+  cityContext?: CityContextData;
   metaTitle: string;
   metaDescription: string;
   canonicalUrl: string;

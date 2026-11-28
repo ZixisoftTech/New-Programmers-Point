@@ -13,6 +13,14 @@ export default function LeadModal() {
   const [modalIntention, setModalIntention] = useState<'demo' | 'fees' | 'counselling' | 'corporate' | 'general' | 'syllabus'>('demo');
   const [syllabusUrl, setSyllabusUrl] = useState<string | null>(null);
   const [customButtonText, setCustomButtonText] = useState<string | null>(null);
+  const [leadMeta, setLeadMeta] = useState<{
+    courseId?: string;
+    cityId?: string;
+    courseCityMappingId?: string;
+    trainingCentreId?: string;
+    cityName?: string;
+    offlineAvailable?: boolean;
+  }>({});
 
   useEffect(() => {
     const handleOpenEvent = (e: any) => {
@@ -23,6 +31,14 @@ export default function LeadModal() {
         setModalIntention(e.detail.intention || 'demo');
         setSyllabusUrl(e.detail.syllabusUrl || null);
         setCustomButtonText(e.detail.buttonText || null);
+        setLeadMeta({
+          courseId: e.detail.courseId,
+          cityId: e.detail.cityId,
+          courseCityMappingId: e.detail.courseCityMappingId,
+          trainingCentreId: e.detail.trainingCentreId,
+          cityName: e.detail.cityName,
+          offlineAvailable: e.detail.offlineAvailable !== undefined ? Boolean(e.detail.offlineAvailable) : true,
+        });
       }
       setIsOpen(true);
     };
@@ -166,6 +182,12 @@ export default function LeadModal() {
             syllabusUrl={syllabusUrl}
             buttonText={customButtonText || (modalIntention === 'syllabus' ? 'Download Syllabus Now (PDF)' : 'Submit & Reserve Seat')}
             onSuccess={handleClose}
+            courseId={leadMeta.courseId}
+            cityId={leadMeta.cityId}
+            courseCityMappingId={leadMeta.courseCityMappingId}
+            trainingCentreId={leadMeta.trainingCentreId}
+            cityName={leadMeta.cityName}
+            offlineAvailable={leadMeta.offlineAvailable}
           />
         </div>
       </div>

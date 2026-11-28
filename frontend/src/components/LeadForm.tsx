@@ -14,6 +14,12 @@ interface LeadFormProps {
   buttonText?: string;
   onSuccess?: () => void;
   compact?: boolean;
+  courseId?: string;
+  cityId?: string;
+  courseCityMappingId?: string;
+  trainingCentreId?: string;
+  cityName?: string;
+  offlineAvailable?: boolean;
 }
 
 export default function LeadForm({
@@ -23,6 +29,12 @@ export default function LeadForm({
   buttonText = 'Book Free Demo Session',
   onSuccess,
   compact = false,
+  courseId,
+  cityId,
+  courseCityMappingId,
+  trainingCentreId,
+  cityName,
+  offlineAvailable = true,
 }: LeadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
@@ -38,7 +50,7 @@ export default function LeadForm({
     defaultValues: {
       course: initialCourse,
       intention,
-      learningMode: 'classroom',
+      learningMode: offlineAvailable ? 'classroom' : 'online',
       landingPage: typeof window !== 'undefined' ? window.location.pathname : '/',
     },
   });
@@ -48,7 +60,18 @@ export default function LeadForm({
     setErrorMessage(null);
 
     try {
-      const res = await submitLeadEnquiry(values);
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const enrichedPayload: LeadFormValues = {
+        ...values,
+        courseId: courseId || undefined,
+        cityId: cityId || undefined,
+        courseCityMappingId: courseCityMappingId || undefined,
+        trainingCentreId: trainingCentreId || undefined,
+        deliveryMode: values.learningMode,
+        sourceUrl: currentPath,
+        landingPage: currentPath,
+      };
+      const res = await submitLeadEnquiry(enrichedPayload);
       setSubmitSuccess(res.message);
       reset();
 
@@ -195,6 +218,17 @@ export default function LeadForm({
           <option value="Cloud Computing with AWS & DevOps">Cloud Computing with AWS & DevOps</option>
           <option value="Manual + Automation Software Testing">Manual + Automation Software Testing</option>
           <option value="Custom Corporate Training & Bootcamps">Custom Corporate Training & Bootcamps</option>
+          {initialCourse &&
+            ![
+              'Full Stack MERN Development',
+              'Python Full Stack with Data Science & AI',
+              'Java Full Stack Development',
+              'Artificial Intelligence & Machine Learning Pro',
+              'Data Analytics with Power BI & SQL',
+              'Cloud Computing with AWS & DevOps',
+              'Manual + Automation Software Testing',
+              'Custom Corporate Training & Bootcamps',
+            ].includes(initialCourse) && <option value={initialCourse}>{initialCourse}</option>}
         </select>
         {errors.course && <p className="text-xs text-red-600 mt-1 font-medium">{errors.course.message}</p>}
       </div>
@@ -207,9 +241,11 @@ export default function LeadForm({
             {...register('learningMode')}
             className="w-full bg-pp-bg border border-pp-border rounded-lg px-2.5 py-2.5 text-xs text-pp-text focus:outline-none focus:bg-white"
           >
-            <option value="classroom">Classroom (Indore)</option>
+            {offlineAvailable && (
+              <option value="classroom">Classroom ({cityName || 'Indore'})</option>
+            )}
             <option value="online">Online Live</option>
-            <option value="hybrid">Hybrid</option>
+            {offlineAvailable && <option value="hybrid">Hybrid</option>}
           </select>
         </div>
 

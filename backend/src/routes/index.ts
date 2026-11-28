@@ -46,6 +46,32 @@ import {
   deletePartner,
   handleAdminUpload,
 } from '../controllers/adminGlobalController.js';
+import {
+  adminListCities,
+  adminGetCityById,
+  adminCreateCity,
+  adminUpdateCity,
+  adminDeleteCity,
+  adminListCentres,
+  adminCreateCentre,
+  adminUpdateCentre,
+  adminDeleteCentre,
+  adminListCourseCities,
+  adminCreateCourseCityMapping,
+  adminUpdateCourseCityMapping,
+  adminDeleteCourseCityMapping,
+  adminListRedirects,
+  adminCreateRedirect,
+  adminUpdateRedirect,
+  adminDeleteRedirect,
+} from '../controllers/adminMultiCityController.js';
+import {
+  getPublicCities,
+  getPublicCityBySlug,
+  getPublicCourseCityDetail,
+  getPublicSitemapData,
+  checkPublicRedirect,
+} from '../controllers/publicMultiCityController.js';
 import { validateBody } from '../middlewares/validateRequest.js';
 import { createEnquirySchema } from '../validations/enquiryValidation.js';
 import { leadEnquiryLimiter } from '../middlewares/rateLimiter.js';
@@ -86,6 +112,13 @@ router.get('/placements', handleGetPlacements);
 router.get('/partners', handleGetPartners);
 router.get('/blogs', handleGetBlogs);
 router.get('/blogs/:slug', handleGetBlogBySlug);
+
+// ==================== PUBLIC MULTI-CITY SEO ====================
+router.get('/cities', getPublicCities);
+router.get('/cities/:citySlug', getPublicCityBySlug);
+router.get('/cities/:citySlug/courses/:courseSlug', getPublicCourseCityDetail);
+router.get('/seo/sitemap-data', getPublicSitemapData);
+router.get('/redirects/check', checkPublicRedirect);
 
 // ==================== ADMIN COURSE CMS ====================
 router.get('/admin/courses', authenticate, requireAdmin, handleAdminListCourses);
@@ -136,5 +169,31 @@ router.get('/admin/partners', authenticate, requireAdmin, listPartners);
 router.post('/admin/partners', authenticate, requireAdmin, createPartner);
 router.put('/admin/partners/:id', authenticate, requireAdmin, updatePartner);
 router.delete('/admin/partners/:id', authenticate, requireAdmin, deletePartner);
+
+// ==================== ADMIN MULTI-CITY SEO MANAGEMENT ====================
+// Cities
+router.get('/admin/cities', authenticate, requireAdmin, adminListCities);
+router.post('/admin/cities', authenticate, requireAdmin, adminCreateCity);
+router.get('/admin/cities/:id', authenticate, requireAdmin, adminGetCityById);
+router.put('/admin/cities/:id', authenticate, requireAdmin, adminUpdateCity);
+router.delete('/admin/cities/:id', authenticate, requireAdmin, adminDeleteCity);
+
+// Training Centres
+router.get('/admin/centres', authenticate, requireAdmin, adminListCentres);
+router.post('/admin/centres', authenticate, requireAdmin, adminCreateCentre);
+router.put('/admin/centres/:id', authenticate, requireAdmin, adminUpdateCentre);
+router.delete('/admin/centres/:id', authenticate, requireAdmin, adminDeleteCentre);
+
+// Course-City Mappings
+router.get('/admin/course-cities', authenticate, requireAdmin, adminListCourseCities);
+router.post('/admin/course-cities', authenticate, requireAdmin, adminCreateCourseCityMapping);
+router.put('/admin/course-cities/:id', authenticate, requireAdmin, adminUpdateCourseCityMapping);
+router.delete('/admin/course-cities/:id', authenticate, requireAdmin, adminDeleteCourseCityMapping);
+
+// SEO Redirects
+router.get('/admin/redirects', authenticate, requireAdmin, adminListRedirects);
+router.post('/admin/redirects', authenticate, requireAdmin, adminCreateRedirect);
+router.put('/admin/redirects/:id', authenticate, requireAdmin, adminUpdateRedirect);
+router.delete('/admin/redirects/:id', authenticate, requireAdmin, adminDeleteRedirect);
 
 export default router;

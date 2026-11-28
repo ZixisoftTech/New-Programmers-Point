@@ -134,12 +134,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const navLinks = [
     { label: 'Dashboard', href: '/admin', icon: 'dashboard' },
     { label: 'Course CMS', href: '/admin/courses', icon: 'menu_book' },
+    { label: 'Cities & Centres', href: '/admin/cities', icon: 'location_city' },
     { label: 'Batches & Schedules', href: '/admin/batches', icon: 'calendar_month' },
     { label: 'Trainers & Mentors', href: '/admin/trainers', icon: 'person' },
     { label: 'Reviews & Alumni', href: '/admin/reviews', icon: 'star' },
     { label: 'Technologies', href: '/admin/technologies', icon: 'terminal' },
     { label: 'Categories', href: '/admin/categories', icon: 'category' },
     { label: 'Hiring Partners', href: '/admin/partners', icon: 'business' },
+    { label: 'SEO Redirects', href: '/admin/redirects', icon: 'alt_route' },
     { label: 'Leads & Enquiries', href: '/admin/leads', icon: 'mark_email_unread' },
   ];
 

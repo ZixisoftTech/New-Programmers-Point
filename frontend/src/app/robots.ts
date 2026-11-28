@@ -6,9 +6,12 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/'],
+        disallow: ['/api/', '/admin/'],
       },
     ],
-    sitemap: 'https://programmerspoint.in/sitemap.xml',
+    sitemap: [
+      'https://programmerspoint.in/sitemap.xml',
+      'https://programmerspoint.in/sitemap-index.xml',
+    ],
   };
 }

@@ -1,14 +1,28 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FinalCtaData } from '@/data/fullStackCourseData';
+import { FinalCtaData, CityContextData } from '@/data/fullStackCourseData';
 
 interface CourseFinalCTAProps {
   ctaData?: FinalCtaData;
+  courseName?: string;
+  courseId?: string;
+  cityContext?: CityContextData;
   onOpenEnquiryModal: (context?: string) => void;
 }
 
-export default function CourseFinalCTA({ ctaData, onOpenEnquiryModal }: CourseFinalCTAProps) {
+export default function CourseFinalCTA({
+  ctaData,
+  courseName = 'Full Stack Web Development Master Program',
+  courseId,
+  cityContext,
+  onOpenEnquiryModal,
+}: CourseFinalCTAProps) {
+  const hasCity = Boolean(cityContext);
+  const effectiveOffline = hasCity ? Boolean(cityContext?.offlineAvailable) : true;
+  const effectiveOnline = hasCity ? Boolean(cityContext?.onlineAvailable) : true;
+  const centres = cityContext?.centres || [];
+
   const badge = ctaData?.badge || 'LIMITED SEATS FOR UPCOMING COHORT';
   const title = ctaData?.title || 'Take the Next Step Towards Your High-Growth IT Career';
   const description = ctaData?.description || "Join Indore's top-rated Full Stack & AI Engineering cohort. Get hands-on lab access, personal mentor guidance, and 100% placement assurance with 350+ corporate hiring partners.";
@@ -22,7 +36,9 @@ export default function CourseFinalCTA({ ctaData, onOpenEnquiryModal }: CourseFi
   const formButtonText = ctaData?.formButtonText || 'Claim Free 2-Day Demo Pass';
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [preferredCenter, setPreferredCenter] = useState('bhawarkua');
+  const [preferredCenter, setPreferredCenter] = useState(
+    hasCity ? (effectiveOffline && centres.length > 0 ? centres[0]._id : 'online') : 'bhawarkua'
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -50,12 +66,21 @@ export default function CourseFinalCTA({ ctaData, onOpenEnquiryModal }: CourseFi
     setIsSubmitting(true);
 
     try {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : 'Course Bottom CTA';
+      const modeVal = preferredCenter.includes('online') ? 'online' : 'classroom';
+      const selectedCentre = centres.find((c: any) => String(c._id) === String(preferredCenter));
       const payload = {
         fullName: fullName.trim(),
         mobile: clean,
-        course: 'Full Stack Web Development Master Program',
-        landingPage: typeof window !== 'undefined' ? window.location.href : 'Course Bottom CTA',
-        learningMode: preferredCenter.includes('online') ? 'online' : 'classroom',
+        course: courseName,
+        courseId: courseId || cityContext?.courseId || undefined,
+        cityId: cityContext?.cityId || undefined,
+        courseCityMappingId: cityContext?.courseCityMappingId || undefined,
+        trainingCentreId: selectedCentre?._id || undefined,
+        deliveryMode: modeVal,
+        sourceUrl: currentPath,
+        landingPage: typeof window !== 'undefined' ? window.location.href : currentPath,
+        learningMode: modeVal,
         intention: 'demo',
       };
 
@@ -168,16 +193,30 @@ export default function CourseFinalCTA({ ctaData, onOpenEnquiryModal }: CourseFi
 
                 <div>
                   <label className="block text-[11px] font-bold text-on-surface mb-0.5">
-                    Preferred Campus
+                    {hasCity && !effectiveOffline ? 'Preferred Learning Mode' : 'Preferred Campus / Mode'}
                   </label>
                   <select
                     value={preferredCenter}
                     onChange={(e) => setPreferredCenter(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-subtle text-xs text-on-surface outline-hidden focus:border-primary"
                   >
-                    <option value="bhawarkua">Indore - Bhawarkua Campus (HQ)</option>
-                    <option value="vijay_nagar">Indore - Vijay Nagar Campus</option>
-                    <option value="online">Interactive Live Online</option>
+                    {hasCity ? (
+                      <>
+                        {effectiveOffline &&
+                          centres.map((c: any) => (
+                            <option key={c._id || c.name} value={c._id || c.name}>
+                              {cityContext?.cityName} - {c.name}
+                            </option>
+                          ))}
+                        {effectiveOnline && <option value="online">Interactive Live Online</option>}
+                      </>
+                    ) : (
+                      <>
+                        <option value="bhawarkua">Indore - Bhawarkua Campus (HQ)</option>
+                        <option value="vijay_nagar">Indore - Vijay Nagar Campus</option>
+                        <option value="online">Interactive Live Online</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
